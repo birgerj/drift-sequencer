@@ -10,13 +10,13 @@ performance screen, or press its number (`1`–`9`).
 
 | Type | What it plays | Main settings |
 | --- | --- | --- |
-| **Motif** | A short theme that slowly mutates. | Density, Mutation, Melody style (*Phrases*, *Long line* or *Random walk*), Range, Max leap, Chord-tone pull, Rhythm lock, Velocity |
+| **Motif** | A short theme that slowly mutates. | Density, Amount, Melody style (*Phrases*, *Long line* or *Random walk*), Range, Max leap, Chord-tone pull, Rhythm lock, Velocity |
 | **Arpeggio** | Breaks up the current chord. | Direction (Up, Down, Up-down, Random), Octaves, Rests, Rate (1/16, 1/8, 1/4), Gate |
 | **Bass** | Root, fifth and octave. | Density, Octave jumps, Fifths, Lead-ins, Groove, Offbeat (house-style offbeat eighths) |
 | **Acid** | 303 lines with accent, slide and octaves. | Accents, Slides, Density, Octave up/down, Note variety, Gate |
 | **Chords** | Voice-led chords of the progression. | Style (*Sustain* or *Pulse*), Pulses per bar, Gate, Voicing changes |
 | **Drone** | Long notes on the root. | Follows (*Key root* or *Chord root*) |
-| **Drums** | Euclidean voices with step chance. | Mutation, Ratchets, Conditions, plus a card per drum voice |
+| **Drums** | Euclidean voices with step chance. | Amount, Ratchets, Conditions, plus a line per drum voice |
 
 Most types also have **Velocity variation**. Melodic tracks never store fixed notes. They store notes *relative to the
 harmony*, so a melody keeps its shape while following the chords. See
@@ -45,15 +45,13 @@ over (another note on top), also for *Sustain*.
 ![The track editor](images/track-pattern.png)
 
 The header shows the track name (click it to rename) and the chord
-progression. Five tabs, each with a key:
+progression. Three tabs, each with a key:
 
 | Tab | Key | What's on it |
 | --- | --- | --- |
-| **Pattern** | `W` | Length, speed and octave; draw and edit the pattern; drum presets; variations. |
-| **Generator** | `E` | Track type, a preview, and the same modules for every type: Notes, Rhythm, Dynamics, Evolution, Feel and Listens to. Drums get their voices instead of Notes and Rhythm. |
-| **Panel** | `R` | The synth's knobs. See [Sound and modulation](07-sound-and-modulation.md). |
-| **Modulation** | `T` | LFOs, recorded motions, and call and response. |
-| **Output** | `Y` | Which device the track plays on; **Delete track**. |
+| **Pattern** | `W` | Length, speed and octave; draw and edit the pattern; drum presets; earlier versions. |
+| **Evolve** | `E` | Track type, what it plays, how it changes, and more settings. See [below](#the-evolve-tab). |
+| **Sound** | `R` | Which synth the track plays on, its knobs, recorded motions and LFOs; **Delete track**. See [Sound and modulation](07-sound-and-modulation.md). |
 
 Buttons on the right of the tabs:
 
@@ -79,16 +77,17 @@ On the *Pattern* tab:
 Every track mutates every few bars: part of the pattern changes, the rest
 stays, so the music evolves without losing its identity.
 
-- **Mutate every (bars)**, on the *Generator* tab, sets how often: 1, 2,
-  4, 8 or 16 bars. A change waits until the pattern starts again, so a long
-  or slow pattern is never cut off halfway.
-- **Melody memory**, in the *Feel* module, sets what the track comes back
-  to. See [Playing together](05-playing-together.md#melody-memory).
+- **Amount**, on the *Evolve* tab, sets how much changes each time.
+- **Change every (bars)** sets how often: 1, 2, 4, 8 or 16 bars. A change
+  waits until the pattern starts again, so a long or slow pattern is never
+  cut off halfway.
+- **Come back after (changes)** sets when the track returns to something
+  you heard before. See [Playing together](05-playing-together.md#coming-back).
 - **Freeze** stops a track from changing. Frozen tracks keep their
   pattern until you unfreeze them.
-- **Variations** (on the *Pattern* tab) shows the last ten patterns,
+- **Earlier versions** (on the *Pattern* tab) shows the last ten patterns,
   named after their place in the track's history (*A*, *A1*, *A2*…). Tap
-  one to go back to it. Variations only last until you reload the page.
+  one to go back to it. They only last until you reload the page.
 
 ## Drawing patterns
 
@@ -136,8 +135,8 @@ note on the step before it.
 
 ## Drum voices
 
-Drum tracks have a **Voices** card at the top of the *Generator* tab, one
-row per voice. Each voice is a euclidean rhythm, drawn as a ring and as a
+Drum tracks have a **Voices** row under *More settings* on the *Evolve*
+tab, with one line per voice. Each voice is a euclidean rhythm, drawn as a ring and as a
 lane of 16 steps; steps that only play by chance are dimmer.
 
 ![Drum voices](images/drums-generator.png)
@@ -153,31 +152,42 @@ TR-8S instrument. Each voice has a name (up to six characters) and a note,
 chosen from the drum machine's instrument definition; the trash button
 removes it.
 
-## The generator modules
+## The Evolve tab
 
-Every track type shows the same modules in the same order, so a setting is
-always in the same place. A module with nothing to set for a type stays as
-an empty frame.
+![The Evolve tab](images/evolve.png)
 
-| Module | What's in it |
+At the top: the track type and what the track plays now (click it to open
+the pattern). Then two cards with the settings you use most:
+
+- **What it plays**: the main settings of the type, such as density and
+  melody style.
+- **How it changes**: how much, how often, and what the track comes back
+  to. The sentence at the top says what will happen.
+
+**More settings** are closed rows that show what is set. Click one to open
+it.
+
+| Row | What's in it |
 | --- | --- |
-| **Notes** | Which pitches: melody style, range, leaps, fifths, octaves, direction… |
-| **Rhythm** | When it plays: density, rate, rests, gate, slides, pulses… |
-| **Dynamics** | How hard: velocity and its variation as one bar (the dot is the velocity, the band the variation), accents. |
-| **Evolution** | How it changes: mutation, **Mutate every (bars)**, rhythm lock, ratchets, conditions. |
-| **Feel** | Timing drift, velocity drift, lay back, kick drum and melody memory. |
-| **Listens to** | Tracks this one reacts to. |
+| **Voices** | Drums only: the rhythm of each voice. |
+| **Notes** | Which pitches: range, leaps, fifths, octaves, voicing changes… |
+| **Rhythm and loudness** | Rhythm lock, gate, and velocity with its variation as one bar (the dot is the velocity, the band the variation). |
+| **Human feel** | Timing drift, velocity drift, lay back and kick drum. |
+| **Other tracks** | Listens to, and call and response. |
+
+When a track plays a written pattern (from a template, or drawn by you),
+the settings that mostly shape generated patterns are dimmed. They still
+work. **Use generated pattern** replaces the written one.
 
 The control follows the kind of value: percentages are knobs (drag up or
 down, Shift for fine, or use the arrow keys), a few whole numbers are a row
 of buttons, the melody range is a ladder of scale degrees, and pulses per
 bar are blocks you tap.
 
-## Output
+## Which synth it plays on
 
-On the *Output* tab, pick the **Device** the track plays on. Devices are
-set up once under [Devices](08-devices.md). Without devices, choose a
-**MIDI port** and **Channel** directly. **Delete track** is also on this
-tab.
+At the top of the *Sound* tab, pick a built-in synth or one of your
+devices. Devices are set up once under [Devices](08-devices.md). Without
+devices, choose a **MIDI port** and **Channel** directly.
 
 Next: [Harmony →](04-harmony.md)

@@ -2,7 +2,7 @@ import { builtInShortName, instrumentForLocalPort, isLocalPort, LOCAL_PORTS, loc
 import type { InstrumentDefinition } from '../../core/instruments/instrument';
 import { ANSWER_TRANSFORMS, type PhraseRole, type PhraseSettings } from '../../core/engine/phrasing';
 import { newId, type CcModulation, type LfoShape, type TrackState } from '../../state/project';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useNarrow } from '../useNarrow';
 import { Chord } from '../../core/theory/chord';
 import { DRUM_PRESETS, PRESET_GENRES } from '../../core/generators/drumPresets';
@@ -14,13 +14,16 @@ import { TrackTiming } from '../components/TrackTiming';
 import { PatternEditor } from '../components/PatternEditor';
 import { PatternView } from '../components/PatternView';
 import { typeLabel } from '../paramSchema';
-import { GeneratorTab } from './GeneratorTab';
+import { EvolveTab } from './EvolveTab';
 import { SECTIONS, type SectionId } from '../shortcuts';
 import { useLive, useStore } from '../store';
 
 export function TrackEditor({ trackId }: { trackId: string }) {
   const s = useStore();
   const track = s.project.tracks.find((t) => t.id === trackId);
+  const top = useRef<HTMLDivElement>(null);
+  // Another tab starts at its top, not where the last one was scrolled to.
+  useEffect(() => top.current?.closest('.detail')?.scrollTo(0, 0), [s.trackTab]);
   if (!track) {
     return (
       <div class="page">
@@ -38,7 +41,7 @@ export function TrackEditor({ trackId }: { trackId: string }) {
   const tab = s.trackTab;
 
   return (
-    <div class="track-detail" style={{ '--accent': track.color }}>
+    <div class="track-detail" ref={top} style={{ '--accent': track.color }}>
       <div class="detail-head">
         <span class="detail-icon">
           <Icon name={TYPE_ICONS[track.generator.type] ?? 'motif'} size={20} />
@@ -103,7 +106,7 @@ export function TrackEditor({ trackId }: { trackId: string }) {
               rt && <PatternView track={track} pattern={rt.pattern} harmony={harmony} height={180} showLabels />
             )}
             <div class="variations">
-              <span class="eyebrow">Variations</span>
+              <span class="eyebrow">Earlier versions</span>
               <div class="chips">
                 {(rt?.history ?? []).slice(-10).map((pattern, i, list) => {
                   const index = (rt?.history.length ?? 0) - list.length + i;
@@ -118,41 +121,26 @@ export function TrackEditor({ trackId }: { trackId: string }) {
             </div>
           </Card>
         </div>
-
-)}
-
-        {tab === 'generator' && <GeneratorTab track={track} instrument={instrument} />}
-
-        {tab === 'panel' && (
-          <div class="detail-section span-all">
-            <KnobPanel track={track} instrument={instrument} />
-          </div>
         )}
 
-        {tab === 'modulation' && (
-        <div class="detail-section span-all tab-columns">
-          <Modulations track={track} instrument={instrument} />
-          <Motions track={track} />
-          <CallResponse track={track} />
-        </div>
+        {tab === 'evolve' && <EvolveTab track={track} instrument={instrument} together={<CallResponse track={track} />} />}
 
-)}
-
-        {tab === 'output' && (
-        <div class="detail-section span-all tab-columns">
-          <OutputCard track={track} />
-          <Card title="Track">
+        {tab === 'sound' && (
+          <div class="detail-section span-all sound-tab">
+            <OutputCard track={track} />
+            <KnobPanel track={track} instrument={instrument} />
+            <Modulations track={track} instrument={instrument} />
+            {(track.motions ?? []).length > 0 && <Motions track={track} />}
             <button
               type="button"
-              class="danger"
+              class="danger delete-track"
               onClick={() => {
                 if (confirm(`Delete track “${track.name}”?`)) s.removeTrack(track.id);
               }}
             >
               <Icon name="trash" /> Delete track
             </button>
-          </Card>
-        </div>
+          </div>
         )}
       </div>
     </div>
@@ -199,15 +187,12 @@ function TrackActions({ track }: { track: TrackState }) {
   );
 }
 
-/** Knob movements recorded on the Panel tab or from the synth. */
+/** Knob movements recorded on the Sound tab or from the synth. */
 function Motions({ track }: { track: TrackState }) {
   const s = useStore();
   const motions = track.motions ?? [];
   return (
     <Card title="Recorded motions">
-      {motions.length === 0 && (
-        <p class="hint">Turn knobs on the synth or the Panel tab while “Record motion” runs; the movement loops here like an LFO.</p>
-      )}
       {motions.map((m) => (
         <div class="modulation" key={m.id}>
           <div class="row gap-s wrap">
@@ -294,8 +279,8 @@ function OutputCard({ track }: { track: TrackState }) {
     s.updateTrack(track.id, { deviceId: undefined, output: { portName: port, channel: track.output.channel }, instrumentId: instrumentForLocalPort(port) });
 
   return (
-    <Card title="Output">
-      <span class="field-label">Built-in synths</span>
+    <Card title="Plays on" class="plays-on">
+      {hasDevices && <span class="field-label">Built-in synths</span>}
       <div class="chips device-pick" role="radiogroup" aria-label="Built-in synth">
         {Object.values(LOCAL_PORTS).map((port) => {
           const on = builtIn && out.portName === port;
@@ -367,7 +352,7 @@ function OutputCard({ track }: { track: TrackState }) {
       )}
       {!device && !builtIn && hasDevices && <p class="warn small">No device chosen — this track uses its own port setting.</p>}
       <button type="button" class="link" onClick={() => s.go({ name: 'instruments' })}>
-        {hasDevices ? 'Edit my devices…' : 'Set up external synths…'}
+        {hasDevices ? 'My devices…' : 'External synths…'}
       </button>
     </Card>
   );
@@ -473,7 +458,7 @@ function Modulations({ track, instrument }: { track: TrackState; instrument: Ins
   };
   return (
     <Card
-      title="Modulation (MIDI CC)"
+      title="Movement"
       actions={
         <button type="button" onClick={add}>
           <Icon name="plus" /> LFO
@@ -482,7 +467,7 @@ function Modulations({ track, instrument }: { track: TrackState; instrument: Ins
     >
       {track.modulations.length === 0 && (
         <p class="hint">
-          Add an LFO to sweep a synth parameter such as filter cutoff.
+          Let a knob move by itself: add an LFO, or record your own movement with Record motion above.
           {!instrument && ' Pick an instrument above to choose parameters by name.'}
         </p>
       )}

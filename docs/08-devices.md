@@ -11,7 +11,7 @@ one by role, so switching templates keeps your setup.
 ## My devices
 
 My devices holds only external hardware; the built-in synths are picked
-per track on its Output tab. In a browser without Web MIDI (Safari, iPhone,
+per track on its Sound tab. In a browser without Web MIDI (Safari, iPhone,
 iPad) Drift says so here: only the built-in synths play there.
 
 **Connect MIDI** asks for MIDI access. Connected ports that aren't set up

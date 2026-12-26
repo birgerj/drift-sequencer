@@ -1,6 +1,6 @@
 import type { TrackType } from '../core/generators/types';
 
-/** Where a control sits on the Generator tab. Every type uses the same order. */
+/** What a control is about; the Evolve tab groups its settings by it. */
 export type ControlGroup = 'notes' | 'rhythm' | 'dynamics' | 'evolution';
 
 interface ControlBase {
@@ -35,7 +35,7 @@ const GROUP_OF: Record<string, ControlGroup> = {
   offbeat: 'rhythm',
   groove: 'rhythm',
   approach: 'notes',
-  voicing: 'evolution',
+  voicing: 'notes',
   slideChance: 'rhythm',
   gate: 'rhythm',
   restChance: 'rhythm',
@@ -45,7 +45,7 @@ const GROUP_OF: Record<string, ControlGroup> = {
   velocityVariation: 'dynamics',
   accentChance: 'dynamics',
   mutation: 'evolution',
-  rhythmLock: 'evolution',
+  rhythmLock: 'rhythm',
   ratchetChance: 'evolution',
   conditionChance: 'evolution',
 };
@@ -76,7 +76,7 @@ const mutation: Control = { kind: 'range', key: 'mutation', label: 'Mutation', m
 const velocity: Control = { kind: 'range', key: 'velocity', label: 'Velocity', min: 1, max: 127, step: 1, format: int };
 const velVar: Control = { kind: 'range', key: 'velocityVariation', label: 'Velocity variation', min: 0, max: 1, step: 0.01, format: pct };
 
-/** Controls per track type. The first three show on the performance lanes. */
+/** Controls per track type. */
 export const PARAM_SCHEMA: Record<TrackType, Control[]> = {
   motif: [
     { kind: 'range', key: 'density', label: 'Density', min: 0, max: 1, step: 0.01, format: pct },
@@ -186,6 +186,28 @@ export const PARAM_SCHEMA: Record<TrackType, Control[]> = {
     velVar,
   ],
 };
+
+/** The settings you reach for first, shown on the Evolve tab's "What it plays" card. */
+const MAIN: Record<TrackType, string[]> = {
+  motif: ['density', 'style'],
+  bass: ['density', 'groove'],
+  acid: ['density', 'accentChance', 'slideChance'],
+  arp: ['direction', 'rate', 'restChance'],
+  chords: ['style', 'pulses'],
+  drone: ['follow'],
+  drums: ['ratchetChance', 'conditionChance'],
+};
+
+const visible = (type: TrackType, params: Record<string, unknown>) => PARAM_SCHEMA[type].filter((c) => !c.when || c.when(params));
+
+export function mainControls(type: TrackType, params: Record<string, unknown>): Control[] {
+  return MAIN[type].flatMap((key) => visible(type, params).filter((c) => c.key === key));
+}
+
+/** Settings of these groups that are not on a main card ("mutation" is on "How it changes"). */
+export function moreControls(type: TrackType, params: Record<string, unknown>, groups: ControlGroup[]): Control[] {
+  return visible(type, params).filter((c) => c.key !== 'mutation' && !MAIN[type].includes(c.key) && groups.includes(controlGroup(c)));
+}
 
 export const TRACK_TYPES: { type: TrackType; label: string; description: string }[] = [
   { type: 'motif', label: 'Motif', description: 'Short theme that slowly mutates' },

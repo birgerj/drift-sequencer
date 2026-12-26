@@ -26,7 +26,7 @@ function sliderKeys(e: KeyboardEvent, value: number, min: number, max: number, s
 
 /**
  * Knob for a generator setting: drag up or down (Shift for fine), scroll, or
- * use the arrow keys. Same look as the knobs on the Panel tab.
+ * use the arrow keys. Same look as the knobs on the Sound tab.
  */
 export function GenKnob(props: {
   label: string;

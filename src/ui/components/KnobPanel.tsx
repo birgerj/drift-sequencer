@@ -123,7 +123,9 @@ function MotionRecorder({ track }: { track: TrackState }) {
             From synth: <b>{input}</b>
           </>
         ) : (
-          <span class="muted">Not receiving knobs: pick this synth’s MIDI input under Devices</span>
+          <span class="muted">
+            {track.deviceId ? 'Not receiving knobs: pick this synth’s MIDI input under Devices' : 'Record a knob movement; it loops with the pattern'}
+          </span>
         )}
       </span>
       <div class="spacer" />

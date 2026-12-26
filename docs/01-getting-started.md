@@ -25,7 +25,7 @@
 
 No synths at hand? Skip this: every track plays a built-in synth (*Lead*,
 *Bass*, *Pad*, *Drums*, *Juno*, *Mono*, *Piano* or *Hum*), picked on its
-**Output** tab. They play through your speakers, also in Safari and on
+**Sound** tab. They play through your speakers, also in Safari and on
 iPhone and iPad.
 
 External synths and drum machines need Web MIDI: Chrome or Edge on a

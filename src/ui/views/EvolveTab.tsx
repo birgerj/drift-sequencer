@@ -1,4 +1,6 @@
 import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
+import { arcActive } from '../../core/engine/arc';
 import type { DrumParams, DrumVoice } from '../../core/generators/drumGenerator';
 import type { InstrumentDefinition } from '../../core/instruments/instrument';
 import { DEFAULT_INTERPLAY, interplayActive, type InterplaySettings } from '../../core/engine/interplay';
@@ -8,49 +10,44 @@ import type { TrackState } from '../../state/project';
 import { Card, Icon, Segmented, Select, Toggle, TYPE_ICONS, drumIcon } from '../components/controls';
 import { BarField, DegreeLadder, EuclidLane, EuclidRing, GateControl, GenKnob, PulseDots, StepButtons, VelocityBar } from '../components/GenControls';
 import { PatternView } from '../components/PatternView';
-import { controlGroup, controlWidget, PARAM_SCHEMA, TRACK_TYPES, type Control, type ControlGroup } from '../paramSchema';
+import { controlGroup, controlWidget, mainControls, moreControls, PARAM_SCHEMA, TRACK_TYPES, type Control } from '../paramSchema';
 import { useStore } from '../store';
 
-const GROUPS: { id: ControlGroup; title: string; sub: string }[] = [
-  { id: 'notes', title: 'Notes', sub: 'which pitches' },
-  { id: 'rhythm', title: 'Rhythm', sub: 'when it plays' },
-  { id: 'dynamics', title: 'Dynamics', sub: 'how hard' },
-  { id: 'evolution', title: 'Evolution', sub: 'how it changes' },
-];
+function describe(track: TrackState, controls: Control[]): string {
+  const params = track.generator.params as unknown as Record<string, unknown>;
+  return controls
+    .map((c) => {
+      const v = params[c.key];
+      if (c.kind === 'toggle') return `${c.label} ${v ? 'on' : 'off'}`;
+      if (c.kind === 'choice') return `${c.label} ${c.options.find((o) => o.value === v)?.label ?? ''}`;
+      return `${c.label} ${c.format(Number(v ?? c.min))}`;
+    })
+    .join(' · ');
+}
 
-/** Shown in a module that has nothing to set for this track type. */
-const EMPTY: Partial<Record<string, Partial<Record<ControlGroup, string>>>> = {
-  drone: {
-    rhythm: 'One long note per chord — nothing to set. Use Speed on the Pattern tab for longer notes.',
-    evolution: 'A drone doesn’t mutate. Shape it with an LFO on the Modulation tab instead.',
-  },
-};
-
-/**
- * The Generator tab. Every track type uses the same layout — Notes, Rhythm,
- * Dynamics, Evolution, then Feel and Listens to — so a setting is always in
- * the same place; a module with nothing to set for a type stays as an empty
- * frame.
- */
-export function GeneratorTab({ track, instrument }: { track: TrackState; instrument: InstrumentDefinition | undefined }) {
+/** Evolve: what the track plays, how it changes, and more settings behind closed rows. */
+export function EvolveTab({ track, instrument, together }: { track: TrackState; instrument: InstrumentDefinition | undefined; together: ComponentChildren }) {
   const s = useStore();
   const type = track.generator.type;
+  const params = track.generator.params as unknown as Record<string, unknown>;
   const drums = type === 'drums';
+  const written = track.userPattern ? 'written' : '';
   const current = TRACK_TYPES.find((t) => t.type === type);
+  const notes = moreControls(type, params, ['notes']);
+  const rhythm = moreControls(type, params, ['rhythm', 'dynamics']);
+  const h = track.humanize ?? { timing: 0, velocity: 0, layBack: 0 };
+  const feelOn = [h.timing > 0 && `Timing ±${Math.round(h.timing * 18)} ms`, h.velocity > 0 && `Velocity ${Math.round(h.velocity * 100)}%`, h.layBack > 0 && `Lay back ${Math.round(h.layBack * 25)} ms`].filter(Boolean);
+  const names = (track.interplay?.listenTo ?? []).map((id) => s.project.tracks.find((t) => t.id === id)?.name).filter(Boolean);
+  const others = [
+    names.length > 0 && `Listens to ${names.join(', ')}`,
+    track.phrase && (track.phrase.role === 'call' ? 'Call' : 'Response'),
+  ].filter(Boolean);
   return (
-    <div class="detail-section span-all generator-tab">
+    <div class="detail-section span-all generator-tab evolve-tab">
       <div class="gen-type-row">
-        <span class="eyebrow">Type</span>
         <div class="type-chips" role="radiogroup" aria-label="Track type">
           {TRACK_TYPES.map((t) => (
-            <button
-              type="button"
-              role="radio"
-              class="type-chip"
-              aria-checked={type === t.type}
-              title={t.description}
-              onClick={() => s.setTrackType(track.id, t.type)}
-            >
+            <button type="button" role="radio" class="type-chip" aria-checked={type === t.type} title={t.description} onClick={() => s.setTrackType(track.id, t.type)}>
               <Icon name={TYPE_ICONS[t.type] ?? 'motif'} size={16} />
               {t.label}
             </button>
@@ -59,12 +56,13 @@ export function GeneratorTab({ track, instrument }: { track: TrackState; instrum
         <span class="hint gen-type-desc">{current?.description}</span>
       </div>
 
+      <Preview track={track} />
+
       {track.userPattern && (
         <div class="gen-written" role="status">
           <Icon name="snow" size={18} />
           <p>
-            <b>This track plays a written pattern</b> — from the template or your own edits. Most settings here only shape
-            generated patterns, so you won’t hear them until you switch.
+            <b>Plays a written pattern.</b> The dimmed settings mostly shape generated patterns.
           </p>
           <button type="button" onClick={() => s.regenerate(track.id)}>
             <Icon name="dice" /> Use generated pattern
@@ -72,16 +70,144 @@ export function GeneratorTab({ track, instrument }: { track: TrackState; instrum
         </div>
       )}
 
-      {drums ? <DrumVoices track={track} instrument={instrument} /> : <Preview track={track} />}
+      <div class={`evolve-cards ${written}`}>
+        <Module title="What it plays" class="plays">
+          <Controls track={track} controls={mainControls(type, params)} />
+          {type === 'chords' && (
+            <p class="hint">
+              The chords come from the progression.{' '}
+              <button type="button" class="link" onClick={() => s.go({ name: 'harmony' })}>
+                Edit the progression
+              </button>
+            </p>
+          )}
+        </Module>
+        <ChangeCard track={track} />
+      </div>
 
-      <div class="gen-grid">
-        {GROUPS.filter((g) => !drums || g.id === 'dynamics' || g.id === 'evolution').map((g) => (
-          <GroupModule track={track} group={g} />
-        ))}
-        <FeelCard track={track} />
-        <ListenCard track={track} />
+      <div class={`more ${written}`} aria-label="More settings">
+        <span class="eyebrow">More settings</span>
+        {drums && (
+          <More id="voices" title="Voices" summary={`${(track.generator.params as DrumParams).voices.length} voices · hits, rotate, chance and velocity`}>
+            <DrumVoices track={track} instrument={instrument} />
+          </More>
+        )}
+        {notes.length > 0 && (
+          <More id="notes" title="Notes" summary={describe(track, notes)}>
+            <Controls track={track} controls={notes} />
+          </More>
+        )}
+        {rhythm.length > 0 && (
+          <More id="rhythm" title={rhythm.some((c) => controlGroup(c) !== 'dynamics') ? 'Rhythm and loudness' : 'Loudness'} summary={describe(track, rhythm)}>
+            <Controls track={track} controls={rhythm} />
+          </More>
+        )}
+        <More id="feel" title="Human feel" summary={feelOn.join(' · ') || 'Off: plays exactly on the grid'}>
+          <FeelCard track={track} />
+        </More>
+        <More id="others" title="Other tracks" summary={others.join(' · ') || 'Plays on its own'}>
+          <div class="more-columns">
+            <ListenCard track={track} />
+            {together}
+          </div>
+        </More>
       </div>
     </div>
+  );
+}
+
+const openRows = new Set<string>();
+
+/** A closed row that says what is set; tap to open. Stays open while switching tracks. */
+function More({ id, title, summary, children }: { id: string; title: string; summary: string; children: ComponentChildren }) {
+  const [open, setOpen] = useState(openRows.has(id));
+  return (
+    <section class={`more-row row-${id} ${open ? 'open' : ''}`}>
+      <button
+        type="button"
+        class="more-head"
+        aria-expanded={open}
+        onClick={() => {
+          if (open) openRows.delete(id);
+          else openRows.add(id);
+          setOpen(!open);
+        }}
+      >
+        <b>{title}</b>
+        <span class="more-summary">{open ? '' : summary}</span>
+        <Icon name="forward" size={16} />
+      </button>
+      {open && <div class="more-body">{children}</div>}
+    </section>
+  );
+}
+
+/** Everything about how the track develops over time, in one card. */
+function ChangeCard({ track }: { track: TrackState }) {
+  const s = useStore();
+  const memory = track.memory ?? { every: 0, mode: 'theme' as const };
+  const mutation = PARAM_SCHEMA[track.generator.type].filter((c) => c.key === 'mutation');
+  const amount = Number((track.generator.params as unknown as Record<string, unknown>).mutation ?? 0);
+  const arc = s.project.arc;
+  const every = track.mutationIntervalBars;
+  const bars = `${every} bar${every === 1 ? '' : 's'}`;
+  const text = track.frozen
+    ? 'Frozen: the pattern stays as it is.'
+    : amount === 0
+      ? 'Stays the same. Turn up Amount to let it change.'
+      : memory.every === 0
+        ? `Changes about every ${bars} and keeps wandering.`
+        : `Changes about every ${bars}. After ${memory.every} changes ${memory.mode === 'recall' ? 'an earlier version' : 'the theme'} returns${memory.mode === 'develop' ? ', and slowly moves on too' : ''}.`;
+  const arcLink = (
+    <p class="hint">
+      {arcActive(arc) ? `The song arc also shapes this track: ${arc.bars} bars up and down. ` : 'The song arc is off. '}
+      <button type="button" class="link" onClick={() => s.go({ name: 'harmony' })}>
+        Song arc
+      </button>
+    </p>
+  );
+  if (!mutation.length) {
+    return (
+      <Module title="How it changes">
+        <p class="hint">A drone doesn’t change by itself. Give it movement on the Sound tab.</p>
+        {arcLink}
+      </Module>
+    );
+  }
+  return (
+    <Module title="How it changes">
+      <p class="change-text" aria-live="polite">{text}</p>
+      <div class="change-row">
+        <ParamControl control={{ ...mutation[0]!, label: 'Amount' }} track={track} />
+        <div class="change-fields">
+          <Segmented
+            label="Change every (bars)"
+            value={every}
+            options={[1, 2, 4, 8, 16].map((b) => ({ value: b, label: String(b) }))}
+            onChange={(mutationIntervalBars) => s.updateTrack(track.id, { mutationIntervalBars })}
+          />
+          <Segmented
+            label="Come back after (changes)"
+            value={memory.every}
+            options={[0, 2, 3, 4, 6].map((n) => ({ value: n, label: n === 0 ? 'Never' : String(n) }))}
+            onChange={(n) => s.updateTrack(track.id, { memory: { ...memory, every: n } })}
+          />
+          {memory.every > 0 && (
+            <Segmented
+              label="Come back to"
+              value={memory.mode}
+              options={[
+                { value: 'develop', label: 'Growing theme' },
+                { value: 'theme', label: 'Same theme' },
+                { value: 'recall', label: 'Earlier version' },
+              ]}
+              onChange={(mode) => s.updateTrack(track.id, { memory: { ...memory, mode } })}
+            />
+          )}
+        </div>
+      </div>
+      {arcLink}
+    </Module>
   );
 }
 
@@ -91,55 +217,42 @@ function Preview({ track }: { track: TrackState }) {
   const rt = s.sequencer.track(track.id);
   if (!rt) return null;
   return (
-    <Card title="Preview" actions={<span class="hint">what it plays now</span>} class="gen-preview">
-      <PatternView track={track} pattern={rt.pattern} harmony={s.sequencer.currentHarmony} height={96} />
-    </Card>
+    <button type="button" class="evolve-preview" aria-label="What it plays now. Open the pattern" onClick={() => s.setTrackTab('pattern')}>
+      <PatternView track={track} pattern={rt.pattern} harmony={s.sequencer.currentHarmony} height={84} overview />
+    </button>
   );
 }
 
-function Module(props: { title: string; sub: string; empty?: boolean; children: ComponentChildren }) {
+function Module(props: { title: string; class?: string; children: ComponentChildren }) {
   return (
-    <Card title={props.title} actions={<span class="hint">{props.sub}</span>} class={`gen-module ${props.empty ? 'gen-empty' : ''}`}>
+    <Card title={props.title} class={`gen-module ${props.class ?? ''}`}>
       {props.children}
     </Card>
   );
 }
 
-function GroupModule({ track, group }: { track: TrackState; group: (typeof GROUPS)[number] }) {
+/** A set of parameters: bars and choices first, then knobs side by side, then switches. */
+function Controls({ track, controls }: { track: TrackState; controls: Control[] }) {
   const s = useStore();
-  const type = track.generator.type;
   const params = track.generator.params as unknown as Record<string, unknown>;
-  const controls = PARAM_SCHEMA[type].filter((c) => controlGroup(c) === group.id && (!c.when || c.when(params)));
   const set = (key: string, v: unknown) => s.setTrackParam(track.id, key, v);
-
-  // Velocity and its variation are drawn together as one bar.
   const velocity = controls.find((c) => c.key === 'velocity');
   const variation = controls.find((c) => c.key === 'velocityVariation');
   const rest = controls.filter((c) => c !== velocity && (c !== variation || !velocity));
-  const fields = rest.filter((c) => !['knob', 'toggle'].includes(controlWidget(c)));
-  const knobs = rest.filter((c) => controlWidget(c) === 'knob');
-  const toggles = rest.filter((c) => controlWidget(c) === 'toggle');
-  const mutates = group.id === 'evolution' && type !== 'drone';
-  const empty = EMPTY[type]?.[group.id];
-
-  if (!controls.length && !mutates && !(group.id === 'notes' && type === 'chords')) {
-    return (
-      <Module title={group.title} sub={group.sub} empty>
-        <p class="hint">{empty ?? 'Nothing to set for this track type.'}</p>
-      </Module>
-    );
-  }
-
+  const of = (f: (w: string) => boolean) => rest.filter((c) => f(controlWidget(c)));
+  const knobs = of((w) => w === 'knob');
   return (
-    <Module title={group.title} sub={group.sub}>
-      {group.id === 'notes' && type === 'chords' && (
-        <p class="hint">
-          Chords come from the progression and are voice-led automatically.{' '}
-          <button type="button" class="link" onClick={() => s.go({ name: 'harmony' })}>
-            Edit the progression
-          </button>
-        </p>
+    <div class="controls">
+      {knobs.length > 0 && (
+        <div class="gen-knobs">
+          {knobs.map((c) => (
+            <ParamControl control={c} track={track} />
+          ))}
+        </div>
       )}
+      {of((w) => w !== 'knob' && w !== 'toggle').map((c) => (
+        <ParamControl control={c} track={track} />
+      ))}
       {velocity && (
         <VelocityBar
           velocity={Number(params.velocity ?? 100)}
@@ -148,29 +261,10 @@ function GroupModule({ track, group }: { track: TrackState; group: (typeof GROUP
           onVariation={variation ? (v) => set('velocityVariation', v) : undefined}
         />
       )}
-      {fields.map((c) => (
+      {of((w) => w === 'toggle').map((c) => (
         <ParamControl control={c} track={track} />
       ))}
-      {knobs.length > 0 && (
-        <div class="gen-knobs">
-          {knobs.map((c) => (
-            <ParamControl control={c} track={track} />
-          ))}
-        </div>
-      )}
-      {mutates && (
-        <Segmented
-          label="Mutate every (bars)"
-          value={track.mutationIntervalBars}
-          options={[1, 2, 4, 8, 16].map((b) => ({ value: b, label: String(b) }))}
-          onChange={(mutationIntervalBars) => s.updateTrack(track.id, { mutationIntervalBars })}
-        />
-      )}
-      {toggles.map((c) => (
-        <ParamControl control={c} track={track} />
-      ))}
-      {group.id === 'dynamics' && type === 'drums' && <p class="hint">Each voice has its own velocity, above.</p>}
-    </Module>
+    </div>
   );
 }
 
@@ -202,16 +296,15 @@ function ParamControl({ control: c, track }: { control: Control; track: TrackSta
   }
 }
 
-/** Humanize, kick awareness and melody memory. */
+/** Humanize and kick awareness. */
 function FeelCard({ track }: { track: TrackState }) {
   const s = useStore();
   const h = track.humanize ?? { timing: 0, velocity: 0, layBack: 0 };
   const setH = (patch: Partial<typeof h>) => s.updateTrack(track.id, { humanize: { ...h, ...patch } });
-  const memory = track.memory ?? { every: 0, mode: 'theme' as const };
   const bassLike = track.generator.type === 'bass' || track.generator.type === 'acid';
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   return (
-    <Module title="Feel" sub="played, not programmed">
+    <Module title="Human feel">
       <div class="gen-knobs">
         <GenKnob label="Timing drift" value={h.timing} min={0} max={1} step={0.01} format={(x) => `±${Math.round(x * 18)} ms`} onChange={(timing) => setH({ timing })} />
         <GenKnob label="Velocity drift" value={h.velocity} min={0} max={1} step={0.01} format={pct} onChange={(velocity) => setH({ velocity })} />
@@ -229,32 +322,10 @@ function FeelCard({ track }: { track: TrackState }) {
           onChange={(kickMode) => s.updateTrack(track.id, { kickMode })}
         />
       )}
-      <Segmented
-        label="Melody memory · return after"
-        value={memory.every}
-        options={[0, 2, 3, 4, 6].map((n) => ({ value: n, label: n === 0 ? 'Never' : String(n) }))}
-        onChange={(every) => s.updateTrack(track.id, { memory: { ...memory, every } })}
-      />
-      {memory.every > 0 && (
-        <Segmented
-          label="Return to"
-          value={memory.mode}
-          options={[
-            { value: 'theme', label: 'The theme' },
-            { value: 'develop', label: 'Develop the theme' },
-            { value: 'recall', label: 'An earlier variation' },
-          ]}
-          onChange={(mode) => s.updateTrack(track.id, { memory: { ...memory, mode } })}
-        />
-      )}
       <p class="hint">
         {bassLike && track.kickMode === 'avoid' ? 'Bass notes that land on a kick move to the next step, if it is free. ' : ''}
         {bassLike && track.kickMode === 'duck' ? 'Bass notes on a kick play softer, like sidechain. ' : ''}
-        {memory.every > 0
-          ? memory.mode === 'develop'
-            ? `${memory.every} variations are made from the theme, each a little further away; then the theme returns. Slowly, the theme itself moves on too.`
-            : `After ${memory.every} changes the track comes back to ${memory.mode === 'theme' ? 'its theme (the pattern it started with)' : 'one of its earlier variations'}, then evolves again.`
-          : 'Timing and velocity drift make a track sound played rather than programmed.'}
+        Makes a track sound played rather than programmed.
       </p>
     </Module>
   );
@@ -272,7 +343,7 @@ function ListenCard({ track }: { track: TrackState }) {
     set({ listenTo: settings.listenTo.includes(id) ? settings.listenTo.filter((x) => x !== id) : [...settings.listenTo, id] });
   const active = interplayActive(track.interplay);
   return (
-    <Module title="Listens to" sub="reacts live">
+    <Module title="Listens to">
       <div class="chips" role="group" aria-label="Tracks to listen to">
         {others.map((t) => (
           <button type="button" class="chip" style={{ '--accent': t.color }} aria-pressed={settings.listenTo.includes(t.id)} onClick={() => toggle(t.id)}>

@@ -5,10 +5,8 @@ import { store, type AppStore } from './store';
 /** Tabs of the track detail pane, in order, with their shortcut keys. */
 export const SECTIONS = [
   { id: 'pattern', label: 'Pattern', short: 'Pattern', icon: 'grid', key: 'W' },
-  { id: 'generator', label: 'Generator', short: 'Generator', icon: 'sliders', key: 'E' },
-  { id: 'panel', label: 'Panel', short: 'Panel', icon: 'knob', key: 'R' },
-  { id: 'modulation', label: 'Modulation', short: 'Modulation', icon: 'wave', key: 'T' },
-  { id: 'output', label: 'Output', short: 'Output', icon: 'output', key: 'Y' },
+  { id: 'evolve', label: 'Evolve', short: 'Evolve', icon: 'spark', key: 'E' },
+  { id: 'sound', label: 'Sound', short: 'Sound', icon: 'knob', key: 'R' },
 ] as const;
 
 export type SectionId = (typeof SECTIONS)[number]['id'];
@@ -18,7 +16,7 @@ export const SHORTCUT_HELP: { keys: string; action: string }[] = [
   { keys: 'Space', action: 'Play / stop' },
   { keys: '1 – 9', action: 'Select track 1–9' },
   { keys: '↑  ↓', action: 'Previous / next track' },
-  { keys: 'W E R T Y', action: 'Track tabs: Pattern, Generator, Panel, Modulation, Output' },
+  { keys: 'W E R', action: 'Track tabs: Pattern, Evolve, Sound' },
   { keys: 'M  S', action: 'Mute / solo the selected track' },
   { keys: 'N', action: 'New pattern' },
   { keys: 'F', action: 'Freeze / unfreeze' },

@@ -57,7 +57,7 @@ export function MyDevices() {
       >
         <p class="hint">
           External MIDI synths and drum machines. Every track can also play a
-          built-in synth, picked on its Output tab.
+          built-in synth, picked on its Sound tab.
         </p>
         {!s.midi.supported && (
           <p class="hint warn">

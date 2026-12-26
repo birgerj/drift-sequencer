@@ -9,9 +9,9 @@ All of this uses the device's **instrument definition** (CC map), which
 you choose under [Devices](08-devices.md). Without one, the panel stays
 empty; LFOs can still send any CC number.
 
-## Panel
+## Knobs
 
-The *Panel* tab shows the synth's knobs, in sections, with a control
+The *Sound* tab shows the synth's knobs, in sections, with a control
 that suits each kind of parameter:
 
 - **Switches** for stepped choices: Juno range and chorus, Mono
@@ -52,7 +52,7 @@ share a tab.
 ## Record motion
 
 Turn knobs on the panel, or on the synth itself, and Drift loops the
-movement like an LFO. The recorder is at the bottom of the *Panel* tab, so
+movement like an LFO. The recorder is below the knobs on the *Sound* tab, so
 it needs an instrument definition with knobs.
 
 1. To record knobs turned on the synth, Drift has to receive them: set
@@ -62,16 +62,16 @@ it needs an instrument definition with knobs.
    **8 bars**; 4 by default) and click **Record motion**.
 3. Recording starts on the next bar. Turn the knobs.
 
-Recorded motions appear in the **Recorded motions** card on the
-*Modulation* tab, where you can switch them on or off, or remove them. A
+Recorded motions appear in the **Recorded motions** card at the bottom of
+the *Sound* tab, where you can switch them on or off, or remove them. A
 new recording on the same knob replaces the old one.
 
 ## LFOs
 
-The **Modulation (MIDI CC)** card on the *Modulation* tab adds software
+The **Movement** card on the *Sound* tab adds software
 LFOs that send a CC, such as a slow filter sweep.
 
-![LFOs on the Modulation tab](images/lead-modulation.png)
+![The Sound tab with an LFO](images/sound.png)
 
 - **+ LFO** adds one, aimed at the filter cutoff if the synth has one.
 - **Parameter**: the knob to move, from the CC map. Without a map, set
