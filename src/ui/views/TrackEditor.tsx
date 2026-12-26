@@ -1,5 +1,4 @@
 import { builtInShortName, instrumentForLocalPort, isLocalPort, LOCAL_PORTS, localKindOf, outputLabel } from '../../io/local/ports';
-import { slotComponent } from '../theme/slots';
 import type { InstrumentDefinition } from '../../core/instruments/instrument';
 import { ANSWER_TRANSFORMS, type PhraseRole, type PhraseSettings } from '../../core/engine/phrasing';
 import { newId, type CcModulation, type LfoShape, type TrackState } from '../../state/project';
@@ -37,7 +36,6 @@ export function TrackEditor({ trackId }: { trackId: string }) {
   const editable = track.generator.type === 'drums' || track.generator.type === 'motif' || track.generator.type === 'acid';
   const harmony = s.sequencer.currentHarmony;
   const tab = s.trackTab;
-  const ThemedPattern = slotComponent('patternDisplay');
 
   return (
     <div class="track-detail" style={{ '--accent': track.color }}>
@@ -102,12 +100,7 @@ export function TrackEditor({ trackId }: { trackId: string }) {
             {editable ? (
               <PatternEditor track={track} />
             ) : (
-              rt &&
-              (ThemedPattern ? (
-                <ThemedPattern track={track} pattern={rt.pattern} />
-              ) : (
-                <PatternView track={track} pattern={rt.pattern} harmony={harmony} height={180} showLabels />
-              ))
+              rt && <PatternView track={track} pattern={rt.pattern} harmony={harmony} height={180} showLabels />
             )}
             <div class="variations">
               <span class="eyebrow">Variations</span>

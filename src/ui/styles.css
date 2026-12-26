@@ -1,6 +1,6 @@
 /* Drift — dark, touch-first. Every interactive target is at least 44px. */
 :root {
-  /* ---- Theme contract (Studio values). Themes override these under [data-theme]. ---- */
+  /* ---- Design tokens ---- */
   --bg: #0b0c0f;
   --surface: #14161b;
   --surface-2: #1a1d23;
@@ -57,8 +57,6 @@
   --font-ui: 'Space Grotesk', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   --font-display: var(--mono);
-  --label-transform: none;
-  --label-spacing: normal;
   color-scheme: dark;
 }
 
@@ -598,15 +596,6 @@ button.drum-label[aria-pressed='true'] { background: color-mix(in srgb, var(--da
 .monitor li { display: grid; grid-template-columns: minmax(120px, 1.2fr) 52px minmax(140px, 1fr) minmax(120px, 1.2fr); gap: 10px; padding: 4px 8px; border-radius: 6px; background: var(--well); align-items: center; }
 .monitor li span, .monitor li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ok-text { color: var(--ok); }
-.theme-picker { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
-.theme-picker > span { margin-right: auto; }
-.theme-picker button { min-height: 36px !important; padding: 0 8px; gap: 6px; font-size: 12px; background: transparent; border-color: var(--line); color: var(--text-2); }
-.theme-picker button[aria-checked='true'] { border-color: var(--accent); color: var(--text); background: var(--surface-2); }
-.theme-swatch { display: inline-flex; border-radius: 4px; overflow: hidden; border: 1px solid var(--line-2); }
-.theme-swatch i { width: 6px; height: 14px; display: block; }
-.theme-picker { flex-wrap: wrap; }
-.theme-picker { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
-.theme-picker > span { grid-column: 1 / -1; }
 
 
 /* ---------- compact phone layout ----------
@@ -650,7 +639,6 @@ button.drum-label[aria-pressed='true'] { background: color-mix(in srgb, var(--da
   .rail-readout.bpm { padding: 0; }
   .rail-readout.bpm button { width: 26px; }
   .rail-chord { font-size: 10px; }
-  .rail .hifi-vu { display: none; }
 
   .rail-tracks { grid-area: tracks; flex-direction: row; gap: 6px; overflow-x: auto; border-top: 0; padding: 4px 12px; margin: -4px -12px; scrollbar-width: none; }
   .rail-tracks::-webkit-scrollbar { display: none; }
@@ -664,8 +652,7 @@ button.drum-label[aria-pressed='true'] { background: color-mix(in srgb, var(--da
   .phone-only { display: flex; }
 
   /* Bottom tab bar. The tab bar is position: fixed inside the rail, so the
-     rail must not create a containing block (themes add backdrop-filter, filter or transform). */
-  .rail { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; filter: none !important; transform: none !important; }
+     rail must not create a containing block (so no backdrop-filter, filter or transform). */
   .rail-bottom { display: contents; }
   .rail-bottom > .rail-clock, .rail-bottom > .rail-install, .rail-bottom > .rail-help { display: none; }
   .rail-nav {
@@ -677,8 +664,7 @@ button.drum-label[aria-pressed='true'] { background: color-mix(in srgb, var(--da
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
     padding: 4px max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
-    /* Some themes use a see-through rail; the bar sits over content, so give it an opaque base. */
-    background: linear-gradient(var(--rail-bg), var(--rail-bg)), var(--bg);
+    background: var(--rail-bg);
     border-top: 1px solid var(--line);
   }
   .rail-nav .nav-visuals { display: flex; }

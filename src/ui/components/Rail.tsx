@@ -1,4 +1,3 @@
-import { slotComponent } from "../theme/slots";
 import { NOTE_NAMES } from "../../core/theory/note";
 import type { TrackState } from "../../state/project";
 import { pwa } from "../pwa";
@@ -84,11 +83,6 @@ export function Rail({ canInstall }: { canInstall: boolean }) {
           {chord && <span class="rail-chord">{chord}</span>}
         </button>
       </div>
-
-      {(() => {
-        const Meters = slotComponent("railMeters");
-        return Meters ? <Meters /> : null;
-      })()}
 
       <div class="rail-tracks">
         {p.tracks.map((t, i) => (

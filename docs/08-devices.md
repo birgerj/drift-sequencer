@@ -193,10 +193,4 @@ The **MIDI in monitor** shows every message that comes in, with the port,
 channel and which tracks it reaches. Turn a knob on a synth to check
 that Drift hears it.
 
-## Appearance
-
-Pick a **Theme**: *Studio* (the default; dark and calm), *Hi-Fi*,
-*Modular*, *Tide* or *Phosphor*. `Shift+T` cycles through them. The
-choice is saved in this browser.
-
 Next: [Projects and templates →](09-projects.md)

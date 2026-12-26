@@ -8,7 +8,7 @@ import type { DrumParams } from '../../core/generators/drumGenerator';
 import { noteName } from '../../core/theory/note';
 import type { TrackState } from '../../state/project';
 import { store } from '../store';
-import { currentTheme, themeVar } from '../theme/theme';
+import { cssVar } from '../cssVar';
 
 interface Props {
   track: TrackState;
@@ -18,13 +18,13 @@ interface Props {
   showLabels?: boolean;
 }
 
-// Colours come from the active theme (see theme/themes.ts).
-const BG = () => themeVar('--canvas-bg');
-const GRID = () => themeVar('--canvas-grid');
-const BEAT = () => themeVar('--canvas-beat');
-const BAR = () => themeVar('--canvas-bar');
-const LABEL = () => themeVar('--canvas-label');
-const HOT = () => themeVar('--canvas-hot', '#fff');
+// Colours come from the tokens in styles.css.
+const BG = () => cssVar('--canvas-bg');
+const GRID = () => cssVar('--canvas-grid');
+const BEAT = () => cssVar('--canvas-beat');
+const BAR = () => cssVar('--canvas-bar');
+const LABEL = () => cssVar('--canvas-label');
+const HOT = () => cssVar('--canvas-hot', '#fff');
 
 /**
  * Canvas piano roll (melodic tracks) or step grid (drums) with a live
@@ -60,7 +60,7 @@ export function PatternView({ track, pattern, harmony, height, showLabels }: Pro
       const p = answer && source ? cachedAnswer(source, answer.transform, store.project.stepsPerBar, t.phrase!.bars) : own;
       const h = store.sequencer.currentHarmony ?? propsRef.current.harmony;
       const step = store.sequencer.playing ? store.live.step : -1;
-      const key = `${step}|${width}|${currentTheme().id}`;
+      const key = `${step}|${width}`;
       const inputs = [p, t, h];
       if (key !== lastKey || inputs.some((x, i) => x !== lastInputs[i])) {
         lastKey = key;
@@ -148,7 +148,7 @@ function draw(
         } else roundRect(ctx, x, y + 2, cw, rowH - 4, 3);
         if (e.condition && cw >= 16) {
           ctx.globalAlpha = 1;
-          ctx.fillStyle = themeVar('--on-accent');
+          ctx.fillStyle = cssVar('--on-accent');
           ctx.font = '600 9px "JetBrains Mono", monospace';
           ctx.textAlign = 'center';
           ctx.fillText(`${e.condition.on}:${e.condition.every}`, x + cw / 2, y + rowH / 2);
@@ -209,7 +209,7 @@ function draw(
   }
 
   if (local >= 0) {
-    ctx.fillStyle = themeVar('--text');
+    ctx.fillStyle = cssVar('--text');
     ctx.fillRect(Math.round(sx(local)), 0, 2, height);
   }
 }

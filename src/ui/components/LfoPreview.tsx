@@ -1,4 +1,4 @@
-import { themeVar } from '../theme/theme';
+import { cssVar } from '../cssVar';
 import { useEffect, useRef } from 'preact/hooks';
 import { lfoValue } from '../../core/engine/lfo';
 import type { CcModulation } from '../../state/project';
@@ -74,7 +74,7 @@ function draw(canvas: HTMLCanvasElement, width: number, height: number, m: CcMod
   const dpr = window.devicePixelRatio || 1;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = themeVar('--canvas-bg');
+  ctx.fillStyle = cssVar('--canvas-bg');
   ctx.fillRect(0, 0, width, height);
 
   const pad = 6;
@@ -82,9 +82,9 @@ function draw(canvas: HTMLCanvasElement, width: number, height: number, m: CcMod
   const value = (p: number) => m.min + (m.max - m.min) * lfoValue(m.shape, p, cycle);
 
   // Range band and bar divisions
-  ctx.fillStyle = themeVar('--playhead-fill');
+  ctx.fillStyle = cssVar('--playhead-fill');
   ctx.fillRect(0, y(Math.max(m.min, m.max)), width, Math.abs(y(m.min) - y(m.max)));
-  ctx.fillStyle = themeVar('--canvas-beat');
+  ctx.fillStyle = cssVar('--canvas-beat');
   for (let b = 1; b < m.periodBars; b++) ctx.fillRect(Math.round((b / m.periodBars) * width), 0, 1, height);
 
   // Waveform
@@ -105,10 +105,10 @@ function draw(canvas: HTMLCanvasElement, width: number, height: number, m: CcMod
   // Live position
   if (phase >= 0 && m.enabled) {
     const px = phase * width;
-    ctx.fillStyle = themeVar('--canvas-label');
+    ctx.fillStyle = cssVar('--canvas-label');
     ctx.fillRect(Math.round(px), 0, 1, height);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = themeVar('--text');
+    ctx.fillStyle = cssVar('--text');
     ctx.beginPath();
     ctx.arc(px, y(value(phase)), 6, 0, Math.PI * 2);
     ctx.fill();

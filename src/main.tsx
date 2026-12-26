@@ -1,16 +1,10 @@
 import './ui/styles.css';
-import './ui/theme/hifi.css';
-import './ui/theme/modular.css';
-import './ui/theme/tide.css';
-import './ui/theme/phosphor.css';
 import { VISUALS_HASH } from './visuals/protocol';
-import { initTheme } from './ui/theme/theme';
 
-initTheme();
-
-// The AI ensemble was removed; don't leave its Claude API key behind in this browser.
+// Leftovers of removed features: the AI ensemble's Claude API key and the theme choice.
 try {
   localStorage.removeItem('drift.claudeApiKey');
+  localStorage.removeItem('drift.theme');
 } catch {
   /* storage blocked */
 }

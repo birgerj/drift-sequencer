@@ -5,7 +5,6 @@ import { DEFAULT_INTERPLAY, interplayActive, type InterplaySettings } from '../.
 import { noteName } from '../../core/theory/note';
 import { tr8sKey, TR8S_GROUP_COLORS, TR8S_VOICE_ORDER } from '../../core/generators/drumPresets';
 import type { TrackState } from '../../state/project';
-import { slotComponent } from '../theme/slots';
 import { Card, Icon, Segmented, Select, Toggle, TYPE_ICONS, drumIcon } from '../components/controls';
 import { BarField, DegreeLadder, EuclidLane, EuclidRing, GateControl, GenKnob, PulseDots, StepButtons, VelocityBar } from '../components/GenControls';
 import { PatternView } from '../components/PatternView';
@@ -90,15 +89,10 @@ export function GeneratorTab({ track, instrument }: { track: TrackState; instrum
 function Preview({ track }: { track: TrackState }) {
   const s = useStore();
   const rt = s.sequencer.track(track.id);
-  const ThemedPattern = slotComponent('patternDisplay');
   if (!rt) return null;
   return (
     <Card title="Preview" actions={<span class="hint">what it plays now</span>} class="gen-preview">
-      {ThemedPattern ? (
-        <ThemedPattern track={track} pattern={rt.pattern} />
-      ) : (
-        <PatternView track={track} pattern={rt.pattern} harmony={s.sequencer.currentHarmony} height={96} />
-      )}
+      <PatternView track={track} pattern={rt.pattern} harmony={s.sequencer.currentHarmony} height={96} />
     </Card>
   );
 }

@@ -120,8 +120,8 @@ mutates engine internals: it produces a new `ProjectState` and calls
 
 Preact, touch-first: every control is at least 44 px, sliders have large
 thumbs, nothing depends on hover, and the layout collapses to one column
-on phones and tablets. Themes plug in through a token contract and
-optional UI slots (`src/ui/theme/`).
+on phones and tablets. Colours, fonts and sizes are CSS custom properties
+on `:root` in `src/ui/styles.css`.
 
 ## Instrument data
 

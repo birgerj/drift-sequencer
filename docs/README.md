@@ -9,11 +9,9 @@ through every screen. Start with *Getting started* if you're new.
 4. [Harmony](04-harmony.md): key, mode and chord progressions.
 5. [Playing together](05-playing-together.md): feel, *Listens to*, and call and response.
 6. [Sound and modulation](07-sound-and-modulation.md): the knob panel, LFOs and recorded knob motions.
-7. [Devices](08-devices.md): your synths, instrument definitions, clock, the built-in Drift Synth and themes.
+7. [Devices](08-devices.md): your synths, instrument definitions, clock and the built-in Drift Synth.
 8. [Projects and templates](09-projects.md): templates, saving, export and import.
 9. [Keyboard shortcuts](10-shortcuts.md)
 10. [Development](11-development.md): run, test and build Drift, and how it is put together.
-
-The screenshots show the default *Studio* theme.
 
 [← Back to the project page](../README.md)

@@ -1,11 +1,9 @@
-import { slotComponent } from "../theme/slots";
 import { inputForDevice } from "../../state/rack";
 import { useState } from "preact/hooks";
 import { DEVICE_ROLES, devicesFromPorts, newDevice, suggestInstrument } from "../../state/rack";
 import { ChannelFinder } from "../components/ChannelFinder";
 import { Card, Icon, Select, Stepper, Toggle } from "../components/controls";
 import { useStore } from "../store";
-import { ThemePicker } from "../components/ThemePicker";
 
 /** Manage the global device setup ("rack") shared by all projects. */
 export function MyDevices() {
@@ -140,10 +138,6 @@ export function MyDevices() {
                     <Icon name="trash" /> Remove
                   </button>
                 </div>
-                {(() => {
-                  const Decor = slotComponent("deviceDecor");
-                  return Decor ? <Decor device={d} /> : null;
-                })()}
                 <div class="device-fields">
                   <Select
                     label="MIDI port"
@@ -268,10 +262,6 @@ export function MyDevices() {
             );
           })}
         </div>
-      </Card>
-      <Card title="Appearance">
-        <ThemePicker />
-        <p class="hint">Shift+T cycles through the themes.</p>
       </Card>
     </>
   );
