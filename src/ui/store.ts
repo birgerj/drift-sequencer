@@ -11,6 +11,8 @@ import type { Pattern } from '../core/pattern/pattern';
 import { resizePattern, toChordDegrees } from '../core/pattern/edit';
 import { Rng } from '../core/random/rng';
 import { Chord } from '../core/theory/chord';
+import { normalizeRate } from '../core/engine/trackRuntime';
+import type { ProgressionStep } from '../core/theory/harmony';
 import { generateProgression, varyProgression, type ProgressionStyle } from '../core/theory/progressionGenerator';
 import { Scale } from '../core/theory/scale';
 import { isLocalPort } from '../io/local/localSynths';
@@ -50,7 +52,7 @@ import {
   type ProjectSummary,
 } from '../state/storage';
 import { decodeShare, encodeShare, SHARE_PREFIX, type SharedVisuals } from '../state/share';
-import { createProject, createTrack, emptyProject, templateSounds, TRACK_COLORS } from '../state/templates';
+import { createProject, createTrack, DEVELOP, emptyProject, templateSounds, TRACK_COLORS } from '../state/templates';
 import { wipeAllData } from '../state/db';
 import { initMediaSession, updateMediaSession } from './mediaSession';
 
@@ -604,10 +606,11 @@ export class AppStore {
       ev.on('mutation', ({ trackId, bar, kind }) => {
         const t = this.project.tracks.find((x) => x.id === trackId);
         const text =
-          kind === 'theme' ? 'back to the theme' : kind === 'recall' ? 'recalls an earlier variation' : 'pattern mutated';
+          kind === 'theme' ? 'back to the theme' : kind === 'recall' ? 'recalls an earlier variation' : kind === 'develop' ? 'develops the theme' : 'pattern mutated';
         if (t) this.addLog(bar, `${t.name} · ${text}`, t.color);
       }),
       ev.on('transport', ({ playing }) => {
+        if (playing) this.harmonyChanges = 0;
         void keepAwake(playing);
         updateMediaSession(this.project.name, playing);
         this.notify();
@@ -761,6 +764,7 @@ export class AppStore {
       color: colors[this.project.tracks.length % colors.length]!,
       type: 'motif',
       output: { portName: this.ports[0] ?? 'Lead synth', channel: Math.min(16, this.project.tracks.length + 1) },
+      memory: DEVELOP,
     });
     const device = deviceForRole(this.rack, 'lead');
     if (device) track.deviceId = device.id;
@@ -789,7 +793,8 @@ export class AppStore {
     if (!rt) return undefined;
     const harmony = this.sequencer.currentHarmony;
     const spb = this.project.stepsPerBar;
-    return toChordDegrees(rt.pattern, (step) => harmony.at(Math.floor(step / spb)).chord.degree, harmony.scale.size);
+    const rate = normalizeRate(rt.config.rate);
+    return toChordDegrees(rt.pattern, (step) => harmony.at(Math.floor(step / rate / spb)).chord.degree, harmony.scale.size);
   }
 
   editPattern(id: string, edit: (p: Pattern) => Pattern): void {
@@ -1018,6 +1023,11 @@ export class AppStore {
   // ---------- harmony ----------
 
   private harmonyRng = new Rng();
+  /** Changes made by "Evolve while playing" since play started. */
+  private harmonyChanges = 0;
+  private homeProgression: ProgressionStep[] = [];
+  private evolvedProgression: ProgressionStep[] | undefined;
+  private harmonyAway = 0;
 
   /** Write a new progression in the given style. */
   generateProgression(style: ProgressionStyle, length?: number, rng: Rng = this.harmonyRng): void {
@@ -1042,10 +1052,21 @@ export class AppStore {
   private onProgressionLoop(loop: number, bar: number): void {
     const evolve = this.project.harmonyEvolve;
     if (!evolve?.enabled || loop % Math.max(1, evolve.everyLoops) !== 0) return;
-    // Seeded from the tracks and the loop, so the progression evolves the same way every time the song plays.
-    const rng = new Rng((harmonySeed(this.project) + Math.imul(loop, 0x9e3779b1)) >>> 0);
+    // The loop number starts over when the progression changes, so changes are counted here.
+    const count = ++this.harmonyChanges;
+    // A progression the user (or a new project) set since the last change is the new home.
+    if (this.project.progression !== this.evolvedProgression) {
+      this.homeProgression = this.project.progression;
+      this.harmonyAway = 0;
+    }
+    // Seeded from the tracks and the count, so the progression evolves the same way every time the song plays.
+    const rng = new Rng((harmonySeed(this.project) + Math.imul(count, 0x9e3779b1)) >>> 0);
     if (evolve.mode === 'new') this.generateProgression(evolve.style, undefined, rng);
-    else this.varyProgression(evolve.style, rng);
+    else if (evolve.mode === 'home' && ++this.harmonyAway % 4 === 0) {
+      const progression = this.homeProgression;
+      this.change((p) => ({ ...p, progression }));
+    } else this.varyProgression(evolve.style, rng);
+    this.evolvedProgression = this.project.progression;
     this.addLog(bar, `Progression · ${this.progressionLabel()}`, '#f2f4f7');
   }
 

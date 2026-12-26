@@ -48,10 +48,20 @@ export function resolvePitch(
     }
     case 'chord': {
       const voicing = voiceLead(chord, state.lastVoicing, register.low, register.high);
+      // The plain voicing is remembered, so turned chords don't climb out of the register.
       state.lastVoicing = voicing;
-      return voicing;
+      return turnVoicing(voicing, spec.shift ?? 0, register);
     }
   }
+}
+
+/** Move the lowest note an octave up (shift > 0) or the highest down, if it stays in the register. */
+export function turnVoicing(voicing: MidiNote[], shift: number, register: Register): MidiNote[] {
+  if (!shift || voicing.length < 2) return voicing;
+  const sorted = [...voicing].sort((a, b) => a - b);
+  const moved = shift > 0 ? sorted.shift()! + 12 : sorted.pop()! - 12;
+  if (moved > register.high || moved < register.low || sorted.includes(moved)) return voicing;
+  return [...sorted, moved].sort((a, b) => a - b);
 }
 
 /**

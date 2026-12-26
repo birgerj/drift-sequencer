@@ -126,8 +126,8 @@ const PREFER = {
   drums: ['roland-tr-8s', 'drift-synth-drums'],
 };
 
-/** Melodic parts return to their written theme every few changes. */
-const THEME: MemorySettings = { every: 3, mode: 'theme' };
+/** Parts develop their written theme over a few changes, then return to it. */
+export const DEVELOP: MemorySettings = { every: 3, mode: 'develop' };
 
 // ---------------------------------------------------------------- part builders
 
@@ -140,7 +140,7 @@ function drums(rows: DrumRows, lengthSteps: number, opts: { evolve?: DrumVoiceKe
     pattern: drumPattern(rows, lengthSteps),
     params: { voices: drumVoices(rows, opts.evolve ?? ['CH', 'RS']), mutation: 0.18, ratchetChance: 0.08, conditionChance: 0.12 },
     mutationIntervalBars: 8,
-    memory: { every: 2, mode: 'theme' },
+    memory: { every: 2, mode: 'develop' },
     prefer: PREFER.drums,
     ...(opts.humanize ? { humanize: opts.humanize } : {}),
   };
@@ -163,7 +163,7 @@ function part(name: string, type: TrackType, mode: LineMode, notes: string, o: P
     pattern: line(notes, { mode, velocity, ...(gate !== undefined ? { gate } : {}) }),
     params: { velocity, ...params },
     mutationIntervalBars: 8,
-    memory: THEME,
+    memory: DEVELOP,
     ...rest,
   };
 }
@@ -172,7 +172,7 @@ const lead = (name: string, notes: string, o: PartOptions = {}) =>
   part(name, 'motif', 'degree', notes, { prefer: PREFER.lead, sounds: { 'drift-synth-mono': 'Mono Lead', 'drift-synth-juno': 'Warm Lead' }, ...o, params: { mutation: 0.12, density: 0.4, rhythmLock: true, ...o.params } });
 
 const bass = (notes: string, o: PartOptions = {}) =>
-  part(o.name ?? 'Bass', 'bass', 'bass', notes, { prefer: PREFER.bass, sounds: { 'drift-synth-mono': 'Round Moog' }, kickMode: 'avoid', ...o, params: { mutation: 0.06, density: 0.6, ...o.params } });
+  part(o.name ?? 'Bass', 'bass', 'bass', notes, { prefer: PREFER.bass, sounds: { 'drift-synth-mono': 'Round Moog' }, kickMode: 'avoid', ...o, params: { mutation: 0.06, density: 0.6, groove: true, approach: 0.35, ...o.params } });
 
 const chords = (name: string, notes: string, o: PartOptions = {}) => {
   const hits = notes.split(/\s+/).filter((t) => /c$/.test(t)).length;
@@ -182,7 +182,7 @@ const chords = (name: string, notes: string, o: PartOptions = {}) => {
     memory: undefined,
     ...o,
     // Written stabs keep their rhythm: the chord generator would re-roll it.
-    params: { style: 'pulse', pulses: Math.max(1, hits), mutation: 0, gate: 0.7, ...o.params },
+    params: { style: 'pulse', pulses: Math.max(1, hits), mutation: 0, gate: 0.7, voicing: 0.25, ...o.params },
   });
 };
 
@@ -194,7 +194,7 @@ const pad = (name = 'Pad', o: PartOptions = {}) =>
     gate: 0.98,
     color: TRACK_COLORS.pad,
     ...o,
-    params: { style: 'sustain', gate: 1, ...o.params },
+    params: { style: 'sustain', gate: 1, voicing: 0.4, ...o.params },
   });
 
 const arp = (name: string, notes: string, o: PartOptions = {}) =>
@@ -202,7 +202,7 @@ const arp = (name: string, notes: string, o: PartOptions = {}) =>
 
 /** For background music: changes every 16 bars, small steps, back to the theme often. */
 function calm(t: TrackSpec, mutation = 0.06, everyBars = 16): TrackSpec {
-  return { ...t, mutationIntervalBars: everyBars, memory: { every: 2, mode: 'theme' }, params: { ...t.params, mutation } };
+  return { ...t, mutationIntervalBars: everyBars, memory: { every: 2, mode: 'develop' }, params: { ...t.params, mutation } };
 }
 
 const FILL_MT = '................ ............f.f.';
@@ -454,7 +454,7 @@ export const TEMPLATES: TemplateSpec[] = [
       { degree: 6, bars: 2 },
       { degree: 4, bars: 2, size: 4 },
     ],
-    harmonyEvolve: { enabled: true, style: 'house', everyLoops: 2, mode: 'vary' },
+    harmonyEvolve: { enabled: true, style: 'house', everyLoops: 2, mode: 'home' },
     tracks: [
       drums(
         {
@@ -834,7 +834,7 @@ export const TEMPLATES: TemplateSpec[] = [
       { degree: 1, bars: 8, size: 5 },
     ],
     // Every third pass one chord changes, so it keeps drifting without jumps.
-    harmonyEvolve: { enabled: true, style: 'ambient', everyLoops: 3, mode: 'vary' },
+    harmonyEvolve: { enabled: true, style: 'ambient', everyLoops: 3, mode: 'home' },
     tracks: [
       pad('Strings', {
         velocity: 50,
@@ -981,6 +981,7 @@ export function createProject(templateId: string): ProjectState {
     key: { root: parsePitchClass(t.key), mode: t.mode },
     progression: t.progression.map((p) => ({ ...p })),
     ...(t.harmonyEvolve ? { harmonyEvolve: { ...t.harmonyEvolve } } : {}),
+    arc: { enabled: true, bars: 64, depth: 0.4 },
     clock: { sendTo: [DRUMS.portName] },
     tracks: withPhrases(t.tracks),
     updatedAt: new Date().toISOString(),

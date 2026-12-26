@@ -8,6 +8,8 @@ export interface ChordParams extends CommonParams {
   pulses: number;
   /** 0..1 fraction of the gap a hit is held. */
   gate: number;
+  /** 0..1 chance per chord that a change also turns its voicing over (inversions). */
+  voicing?: number;
 }
 
 export class ChordGenerator implements PatternGenerator<ChordParams> {
@@ -19,6 +21,7 @@ export class ChordGenerator implements PatternGenerator<ChordParams> {
       style: 'sustain',
       pulses: 3,
       gate: 0.9,
+      voicing: 0.3,
       mutation: 0.1,
       velocity: 80,
       velocityVariation: 0.1,
@@ -58,7 +61,16 @@ export class ChordGenerator implements PatternGenerator<ChordParams> {
   }
 
   mutate(pattern: Pattern, params: ChordParams, ctx: GeneratorContext): Pattern {
-    if (params.style === 'sustain' || !ctx.rng.chance(params.mutation)) return pattern;
-    return this.generate(params, ctx);
+    const next = params.style === 'sustain' || !ctx.rng.chance(params.mutation) ? pattern : this.generate(params, ctx);
+    const voicing = params.voicing ?? 0;
+    if (voicing <= 0) return next;
+    return {
+      ...next,
+      events: next.events.map((e) => {
+        if (e.pitch.kind !== 'chord' || !ctx.rng.chance(voicing)) return e;
+        const shift = ctx.rng.pick([-1, 0, 1]);
+        return { ...e, pitch: shift ? { kind: 'chord', shift } : { kind: 'chord' } };
+      }),
+    };
   }
 }

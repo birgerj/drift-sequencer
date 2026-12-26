@@ -6,6 +6,14 @@ export type TrackType = 'motif' | 'arp' | 'bass' | 'acid' | 'chords' | 'drone' |
 export interface GeneratorContext {
   rng: Rng;
   stepsPerBar: number;
+  /** Degrees per octave of the current scale (7, or 5 for pentatonic). Default 7. */
+  scaleSize?: number;
+  /** Key degree of the chord that will sound under a pattern step. Default: the tonic. */
+  chordAt?: (step: number) => number;
+  /** The melody a track started from; changes stay near its number of notes. */
+  theme?: Pattern;
+  /** Move melodies up or down by about this many degrees (the song arc). */
+  lift?: number;
 }
 
 /**

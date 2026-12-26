@@ -88,7 +88,7 @@ describe('acid in the engine', () => {
     };
     const out = new RecordingOutput('TD');
     const seq = new Sequencer(
-      { ...project, bpm: 120, tracks: [{ ...acid, output: { portName: 'TD', channel: 1 }, slideCc: 102, modulations: [], userPattern, frozen: true }] },
+      { ...project, arc: undefined, bpm: 120, tracks: [{ ...acid, output: { portName: 'TD', channel: 1 }, slideCc: 102, modulations: [], userPattern, frozen: true }] },
       new StaticPortResolver([out]),
       timer,
     );

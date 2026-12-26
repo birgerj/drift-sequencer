@@ -66,6 +66,18 @@ export function generatePattern(config: GeneratorConfig, ctx: GeneratorContext):
   }
 }
 
+/**
+ * A variation made from the theme rather than from the last pattern, `amount`
+ * (0..1) away from it. Phrase melodies are developed; other types get a few
+ * mutations in a row, counted from the theme so they never wander off.
+ */
+export function developPattern(config: GeneratorConfig, theme: Pattern, ctx: GeneratorContext, amount: number): Pattern {
+  if (config.type === 'motif' && config.params.style !== 'walk') return generators.motif.develop(theme, config.params, ctx, amount);
+  let pattern = theme;
+  for (let i = Math.max(1, Math.round(amount * 3)); i > 0; i--) pattern = mutatePattern(config, pattern, ctx);
+  return pattern;
+}
+
 export function mutatePattern(config: GeneratorConfig, pattern: Pattern, ctx: GeneratorContext): Pattern {
   switch (config.type) {
     case 'motif':

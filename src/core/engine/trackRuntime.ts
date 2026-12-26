@@ -1,6 +1,7 @@
-import { generatePattern, mutatePattern } from '../generators/registry';
+import { developPattern, generatePattern, mutatePattern } from '../generators/registry';
 import { conditionMet, type Pattern, type PatternEvent, type Register } from '../pattern/pattern';
 import { resolvePitch, type ResolveState } from '../pattern/resolve';
+import type { GeneratorContext } from '../generators/types';
 import { Rng } from '../random/rng';
 import type { HarmonicMoment } from '../theory/harmony';
 import type { MidiNote } from '../theory/note';
@@ -38,6 +39,21 @@ function scaleHold(hold: number | undefined, scale: number): number | undefined 
   return hold === undefined ? undefined : hold * scale;
 }
 
+export type PatternChange = 'mutation' | 'theme' | 'recall' | 'develop';
+
+/** What the song arc asks of a change (see engine/arc.ts). */
+export interface MutationHints {
+  /** Change this many bars after the interval, so tracks take turns. */
+  delayBars?: number;
+  /** 0..1 — how far a variation may go and how high it lies; undefined without an arc. */
+  tension?: number;
+  depth?: number;
+}
+
+/** In theme development, the theme itself moves on every 2 rounds and comes home after 8. */
+const THEME_MOVES_EVERY = 2;
+const THEME_HOME_EVERY = 8;
+
 /**
  * Live state of one track: its current pattern, its random generator and
  * the resolver memory. Configuration lives in TrackState (the project).
@@ -50,27 +66,34 @@ export class TrackRuntime {
   readonly history: Pattern[] = [];
   /** The pattern a melody keeps coming back to (see TrackState.memory). */
   theme: Pattern;
+  /** The very first theme; a developing theme returns to it in the end. */
+  private origin: Pattern;
   private mutations = 0;
+  private rounds = 0;
+  /** A change is due, but waits until the pattern starts again. */
+  private pending = false;
+  /** The bar being scheduled, to know which chords the next pattern will meet. */
+  private bar = 0;
   /** What the last change at a bar boundary was. */
-  lastChange: 'mutation' | 'theme' | 'recall' = 'mutation';
+  lastChange: PatternChange = 'mutation';
 
   constructor(
     public config: TrackState,
     private readonly stepsPerBar: number,
+    /** The harmony at an absolute bar, for melodies written across the chords. */
+    private readonly harmonyAt?: (bar: number) => HarmonicMoment,
   ) {
     this.rng = new Rng(config.seed);
     this.pattern = config.userPattern ?? generatePattern(config.generator, this.ctx());
     this.theme = this.pattern;
+    this.origin = this.pattern;
     this.history.push(this.pattern);
   }
 
   /** Replace the pattern with one the user edited. */
   setPattern(pattern: Pattern): void {
     this.pattern = pattern;
-    this.theme = pattern;
-    this.mutations = 0;
-    this.history.push(pattern);
-    if (this.history.length > 64) this.history.shift();
+    this.startFrom(pattern);
   }
 
   /** Throw away the pattern and generate a new one (new seed). */
@@ -79,36 +102,81 @@ export class TrackRuntime {
     this.rng = new Rng(seed);
     this.resolveState = {};
     this.pattern = generatePattern(this.config.generator, this.ctx());
-    this.theme = this.pattern;
+    this.startFrom(this.pattern);
+  }
+
+  private startFrom(theme: Pattern): void {
+    this.theme = theme;
+    this.origin = theme;
     this.mutations = 0;
-    this.history.push(this.pattern);
+    this.rounds = 0;
+    this.pending = false;
+    this.remember(theme);
+  }
+
+  private remember(pattern: Pattern): void {
+    this.history.push(pattern);
     if (this.history.length > 64) this.history.shift();
   }
 
-  /** Called at bar boundaries; returns true if the pattern changed. */
-  maybeMutate(bar: number): boolean {
-    if (this.config.frozen || bar === 0) return false;
-    if (bar % Math.max(1, this.config.mutationIntervalBars) !== 0) return false;
+  /**
+   * Called at every bar; returns true if the pattern changed. A change that is
+   * due waits for the pattern to start again, so a phrase is never cut in two.
+   */
+  maybeMutate(bar: number, hints: MutationHints = {}): boolean {
+    this.bar = bar;
+    if (this.config.frozen || bar === 0) {
+      this.pending = false;
+      return false;
+    }
+    const due = bar - (hints.delayBars ?? 0);
+    if (due > 0 && due % Math.max(1, this.config.mutationIntervalBars) === 0) this.pending = true;
+    if (!this.pending || !this.startsAt(bar)) return false;
+    this.pending = false;
     this.mutations++;
-    const memory = this.config.memory;
-    if (memory && memory.every > 0 && this.mutations % (memory.every + 1) === 0) {
+    const next = this.nextPattern(hints);
+    if (!next || next === this.pattern || JSON.stringify(next) === JSON.stringify(this.pattern)) return false;
+    this.pattern = next;
+    this.remember(next);
+    return true;
+  }
+
+  /** Does the pattern start again at this bar? */
+  private startsAt(bar: number): boolean {
+    return (bar * this.stepsPerBar * normalizeRate(this.config.rate)) % this.pattern.lengthSteps === 0;
+  }
+
+  private nextPattern(hints: MutationHints): Pattern | undefined {
+    const { generator, memory } = this.config;
+    const every = memory?.every ?? 0;
+    const place = every > 0 ? this.mutations % (every + 1) : -1;
+    const ctx = this.ctx();
+    if (hints.tension !== undefined) ctx.lift = (hints.tension - 0.6) * (hints.depth ?? 0) * 4;
+
+    if (memory && every > 0 && memory.mode === 'develop') {
+      if (place === 0) {
+        this.rounds++;
+        // Over many rounds the theme itself moves on a little, and finally comes home.
+        if (this.rounds % THEME_HOME_EVERY === 0) this.theme = this.origin;
+        else if (this.rounds % THEME_MOVES_EVERY === 0) this.theme = developPattern(generator, this.theme, this.ctx(), 0.3);
+        this.lastChange = 'theme';
+        return this.theme;
+      }
+      // Each variation goes a little further from the theme than the one before.
+      const reach = hints.tension === undefined ? 1 : 1 + (hints.tension - 0.6) * (hints.depth ?? 0);
+      this.lastChange = 'develop';
+      return developPattern(generator, this.theme, ctx, Math.min(1, (place / every) * reach));
+    }
+    if (memory && place === 0) {
       // Melody memory: come back to something the listener has heard before.
       const earlier = this.history.slice(-16).filter((p) => p !== this.pattern && p.lengthSteps === this.pattern.lengthSteps);
       const back = memory.mode === 'recall' && earlier.length ? earlier[this.rng.int(0, earlier.length - 1)]! : this.theme;
-      if (back.lengthSteps !== this.pattern.lengthSteps || back === this.pattern) return false;
+      if (back.lengthSteps !== this.pattern.lengthSteps) return undefined;
       this.lastChange = memory.mode === 'recall' ? 'recall' : 'theme';
-      this.pattern = back;
-      this.history.push(back);
-      if (this.history.length > 64) this.history.shift();
-      return true;
+      return back;
     }
     this.lastChange = 'mutation';
-    const next = mutatePattern(this.config.generator, this.pattern, this.ctx());
-    if (next === this.pattern) return false;
-    this.pattern = next;
-    this.history.push(next);
-    if (this.history.length > 64) this.history.shift();
-    return true;
+    return mutatePattern(generator, this.pattern, ctx);
   }
 
   restore(index: number): void {
@@ -197,8 +265,37 @@ export class TrackRuntime {
     return out;
   }
 
-  private ctx() {
-    return { rng: this.rng, stepsPerBar: this.stepsPerBar };
+  /**
+   * Bass lead-in: turn the last note before a chord change into a scale step
+   * next to the coming root, so the line walks into the new chord.
+   */
+  leadInto(notes: ScheduledNote[], next: HarmonicMoment): ScheduledNote[] {
+    const register = shiftRegister(this.config.register, this.config.octave ?? 0);
+    const root = resolvePitch({ kind: 'chordTone', index: 0, octave: 0 }, next, register, {})[0]!;
+    return notes.map((n) => {
+      const now = n.notes[0];
+      if (now === undefined || n.notes.length > 1) return n;
+      const near = (dir: 1 | -1) => [1, 2, 3, 4].map((d) => root + dir * d).find((x) => next.scale.contains(x));
+      const steps = [near(-1), near(1)].filter((x): x is MidiNote => x !== undefined && x >= register.low && x <= register.high);
+      if (steps.length === 0) return n;
+      const best = steps.reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a));
+      return { ...n, notes: [best] };
+    });
+  }
+
+  private ctx(): GeneratorContext {
+    const ctx: GeneratorContext = { rng: this.rng, stepsPerBar: this.stepsPerBar, theme: this.theme };
+    const harmonyAt = this.harmonyAt;
+    if (harmonyAt) {
+      const rate = normalizeRate(this.config.rate);
+      ctx.scaleSize = harmonyAt(this.bar).scale.size;
+      // The pass of the pattern that is playing (or starts) at this bar.
+      const length = this.config.generator.params.lengthSteps;
+      const from = this.bar * this.stepsPerBar * rate;
+      const pass = from - (from % length);
+      ctx.chordAt = (step) => harmonyAt(Math.floor((pass + step) / rate / this.stepsPerBar)).chord.degree;
+    }
+    return ctx;
   }
 }
 

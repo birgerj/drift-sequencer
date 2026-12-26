@@ -33,7 +33,7 @@ export const SHORTCUT_HELP: { keys: string; action: string }[] = [
   { keys: 'Esc', action: 'Close' },
 ];
 
-const LENGTHS = [8, 16, 32, 64];
+const LENGTHS = [8, 16, 32, 64, 128];
 
 function isTyping(el: EventTarget | null): boolean {
   const node = el as HTMLElement | null;

@@ -59,6 +59,7 @@ export async function encodeShare(project: ProjectState, visuals?: SharedVisuals
     t: project.tracks.map((t) => encodeTrack(t, ids)),
   };
   if (project.harmonyEvolve) data.he = project.harmonyEvolve as unknown as Json;
+  if (project.arc) data.ar = project.arc as unknown as Json;
   if (visuals) data.v = visuals as unknown as Json;
   return SHARE_PREFIX + toBase64Url(await deflate(JSON.stringify(data)));
 }
@@ -249,6 +250,7 @@ export async function decodeShare(fragment: string): Promise<SharedSong> {
     key: { root, mode },
     progression: data.p as unknown as ProjectState['progression'],
     ...(data.he ? { harmonyEvolve: data.he as unknown as ProjectState['harmonyEvolve'] } : {}),
+    ...(data.ar ? { arc: data.ar as unknown as ProjectState['arc'] } : {}),
     clock: { sendTo: [] },
     tracks,
     updatedAt: new Date().toISOString(),

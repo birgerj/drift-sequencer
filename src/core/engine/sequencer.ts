@@ -13,7 +13,8 @@ import type { ProjectState, TrackState } from '../../state/project';
 import { lfoValue } from './lfo';
 import { browserTimerHost, LookaheadScheduler, type TimerHost } from './scheduler';
 import { MidiGuard } from '../../io/midi/guard';
-import { shiftRegister, TrackRuntime, type ScheduledNote } from './trackRuntime';
+import { normalizeRate, shiftRegister, TrackRuntime, type MutationHints, type PatternChange, type ScheduledNote } from './trackRuntime';
+import { applyArc, arcActive, restingTrack, stableChance, tensionAt } from './arc';
 import { applyInterplay, interplayActive } from './interplay';
 import { Rng } from '../random/rng';
 
@@ -24,7 +25,7 @@ export interface SequencerEvents extends Record<string, unknown> {
   step: { step: number; bar: number; timeMs: number };
   chord: { bar: number; chord: Chord };
   note: { trackId: string; notes: MidiNote[]; velocity: number; timeMs: number; durationMs: number };
-  mutation: { trackId: string; bar: number; kind: 'mutation' | 'theme' | 'recall' };
+  mutation: { trackId: string; bar: number; kind: PatternChange };
   /** An LFO value as it is sent, for displays (0..127). */
   lfo: { trackId: string; index: number; cc: number; value: number; timeMs: number };
   transport: { playing: boolean };
@@ -81,7 +82,11 @@ export class Sequencer {
         });
       },
     });
-    for (const t of project.tracks) this.tracks.set(t.id, new TrackRuntime(t, project.stepsPerBar));
+    for (const t of project.tracks) this.tracks.set(t.id, this.newTrack(t, project.stepsPerBar));
+  }
+
+  private newTrack(t: TrackState, stepsPerBar: number): TrackRuntime {
+    return new TrackRuntime(t, stepsPerBar, (bar) => this.harmonyAt(bar));
   }
 
   get playing(): boolean {
@@ -123,7 +128,7 @@ export class Sequencer {
     for (const id of this.tracks.keys()) if (!ids.has(id)) this.tracks.delete(id);
     for (const t of next.tracks) {
       const rt = this.tracks.get(t.id);
-      if (!rt) this.tracks.set(t.id, new TrackRuntime(t, next.stepsPerBar));
+      if (!rt) this.tracks.set(t.id, this.newTrack(t, next.stepsPerBar));
       else {
         const prev = rt.config;
         rt.config = t;
@@ -182,7 +187,7 @@ export class Sequencer {
         }
       }
       for (const rt of this.tracks.values()) {
-        if (rt.maybeMutate(bar)) this.events.emit('mutation', { trackId: rt.config.id, bar, kind: rt.lastChange });
+        if (rt.maybeMutate(bar, this.mutationHints(rt.config, bar))) this.events.emit('mutation', { trackId: rt.config.id, bar, kind: rt.lastChange });
       }
       const moment = this.harmonyAt(bar);
       if (moment.barInChord === 0 || this.lastChordStep < 0) {
@@ -204,7 +209,7 @@ export class Sequencer {
     const planned = new Map<string, ScheduledNote[]>();
     for (const rt of this.tracks.values()) {
       this.sendModulations(rt.config, step, timeMs);
-      planned.set(rt.config.id, this.notesFor(rt, step, bar, moment));
+      planned.set(rt.config.id, this.arcNotes(rt, this.notesFor(rt, step, bar, moment), step, bar));
     }
     const isAudible = (t: TrackState) => !t.muted && (!anySolo || t.solo);
     for (const rt of this.tracks.values()) {
@@ -303,12 +308,55 @@ export class Sequencer {
   /** A track's notes for this step, honouring its call-and-response role. */
   private notesFor(rt: TrackRuntime, step: number, bar: number, moment: HarmonicMoment): ScheduledNote[] {
     const phrase = rt.config.phrase;
-    if (!phrase) return rt.notesAt(step, moment);
+    if (!phrase) return this.withLeadIn(rt, rt.notesAt(step, moment), step, bar, moment);
     if (!phraseActive(phrase, bar)) return [];
     const source = phrase.role === 'response' && phrase.answer ? this.tracks.get(phrase.answer.from) : undefined;
     if (!source || source === rt) return rt.notesAt(step, moment);
     const events = answerEvents(source.pattern, phrase.answer!.transform, step, this.project.stepsPerBar, phrase.bars);
     return rt.resolveEvents(events, step, moment);
+  }
+
+  /** With a song arc, tracks change one after another and develop further towards the peak. */
+  private mutationHints(t: TrackState, bar: number): MutationHints {
+    const arc = this.project.arc;
+    if (!arcActive(arc)) return {};
+    const tracks = this.project.tracks;
+    const turn = tracks.findIndex((x) => x.id === t.id);
+    return {
+      delayBars: Math.floor((Math.max(0, turn) * t.mutationIntervalBars) / tracks.length),
+      tension: tensionAt(arc, bar),
+      depth: arc.depth,
+    };
+  }
+
+  /** Shape a track's notes by the song arc; near its end one melodic track rests. */
+  private arcNotes(rt: TrackRuntime, notes: ScheduledNote[], step: number, bar: number): ScheduledNote[] {
+    const arc = this.project.arc;
+    if (!arcActive(arc) || notes.length === 0) return notes;
+    const t = rt.config;
+    const melodic = this.project.tracks.filter((x) => (x.generator.type === 'motif' || x.generator.type === 'arp') && !x.muted && !x.solo && !x.phrase);
+    if (melodic[restingTrack(arc, bar, melodic.length)]?.id === t.id) return [];
+    return applyArc(notes, {
+      arc,
+      tension: tensionAt(arc, bar),
+      strong: step % Math.max(1, this.project.stepsPerBar / 4) === 0,
+      patternStep: rt.patternStepAt(step),
+      seed: t.seed,
+      drums: t.generator.type === 'drums',
+    });
+  }
+
+  /** Bass: the last note of the bar before a chord change may step towards the next root. */
+  private withLeadIn(rt: TrackRuntime, notes: ScheduledNote[], step: number, bar: number, moment: HarmonicMoment): ScheduledNote[] {
+    const { generator, seed, rate } = rt.config;
+    if (generator.type !== 'bass' || !generator.params.approach || notes.length === 0 || normalizeRate(rate) !== 1) return notes;
+    const { stepsPerBar } = this.project;
+    const left = stepsPerBar - (step % stepsPerBar);
+    if (left > stepsPerBar / 4) return notes;
+    const next = this.harmonyAt(bar + 1);
+    if (next.chord.degree === moment.chord.degree || stableChance(seed, bar) >= generator.params.approach) return notes;
+    for (let k = 1; k < left; k++) if (rt.eventsAt(step + k).length) return notes;
+    return rt.leadInto(notes, next);
   }
 
   /** CCs a person is turning right now: LFOs and motions leave them alone until then. */
@@ -366,6 +414,8 @@ function needsRegenerate(prev: GeneratorConfig, next: GeneratorConfig, hasUserPa
   if (hasUserPattern) return false;
   // Muting a drum voice only silences it at play time.
   if (prev.type === 'drums' && next.type === 'drums' && sameIgnoringMutes(prev.params, next.params)) return false;
+  // Another melody style is another way of writing: start with a new melody.
+  if (prev.type === 'motif' && next.type === 'motif' && (prev.params.style ?? 'phrase') !== (next.params.style ?? 'phrase')) return true;
   return next.type !== 'motif' && next.type !== 'bass' && next.type !== 'acid';
 }
 

@@ -19,9 +19,24 @@ The **Feel** card is on a track's *Generator* tab.
   - *Make room* moves a bass note that lands on a kick to the next step.
     If that step is taken, the note is left out.
   - *Duck* plays it softer, like sidechain compression.
-- **Melody memory**: after 2, 3, 4 or 6 changes, the track comes back to
-  **the theme** (the pattern it started with) or to **an earlier
-  variation**, then evolves again. This gives a track a recognisable hook.
+- **Melody memory**: see below.
+
+### Melody memory
+
+After 2, 3, 4 or 6 changes, the track comes back to something you have
+heard before. This gives it a recognisable hook. Choose what it returns to:
+
+- **The theme**: the pattern it started with. In between, it mutates freely.
+- **Develop the theme** (default for new tracks and templates): every
+  variation is made from the theme, each a little further away, with
+  techniques composers use: moving a phrase up or down, turning it upside
+  down, a new ending, ornaments, thinning out, repeating a fragment. Then
+  the theme returns. Every second round the theme itself moves on a
+  little, and after eight rounds the original comes home. *Mutation* sets
+  how far the variations go. Best for long sets.
+- **An earlier variation**: a random one from its recent history.
+
+With *Never*, a track keeps drifting and does not come back.
 
 ## Listens to
 
@@ -45,6 +60,19 @@ tab.
 The lane on the performance screen shows a badge such as *↔ Lead*.
 Muted tracks aren't heard. The pattern view shows the track's own
 pattern; the listening happens as it plays.
+
+## Song arc
+
+The song arc is one slow curve that all tracks share: the music builds up
+to a peak and comes down again, over **32, 64 or 128 bars**. The card is on
+the *Harmony* screen; **Depth** sets how strongly you hear it. Templates
+have it on at 40%.
+
+- When it is quiet, tracks play softer and leave out weak notes. Notes on
+  the beat always stay.
+- Towards the peak, melodies climb and their variations go further.
+- In the last bars, one melody or arpeggio rests; each time another one.
+- Tracks change one after another instead of all at once.
 
 ## Call and response
 

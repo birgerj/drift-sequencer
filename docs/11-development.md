@@ -78,7 +78,19 @@ playback if far too many MIDI messages are sent.
 
 **Evolution.** Every track mutates every N bars: a fraction of its notes
 change, the rest stays. Freeze a track to stop it; recent variations are
-kept in its history.
+kept in its history. Changes wait for the pattern to start again. Melodies
+are written several times and scored (`scoreMelody`), and the best version
+wins, so quality doesn't wear off. With the *develop* memory
+(`generators/develop.ts`) variations are always made from the theme, never
+from the previous variation.
+
+**Song arc.** `engine/arc.ts` is a pure function from bar to tension
+(0..1). The sequencer uses it at play time for loudness, sparseness and
+rests, and passes it to mutations as a hint.
+
+**Saved songs** store a seed, not the pattern, so `generate()` must keep
+giving the same pattern for the same seed and parameters. Put new behaviour
+behind a new parameter that is off when missing.
 
 **Interplay.** *Listens to* and the kick awareness are applied at play
 time: every track first plans its notes for a step, then listeners react

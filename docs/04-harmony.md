@@ -36,8 +36,14 @@ progression moves from i to IV, a motif moves up with it.
 - **New progression** writes a fresh progression in that style.
 - **Vary one chord** swaps a single chord.
 - **Evolve while playing** changes the progression by itself at the end
-  of a loop. Choose **How** (vary one chord, or a new progression) and
+  of a loop. Choose **How** (vary one chord; vary and come home, which returns to your
+  progression every fourth change; or a new progression) and
   **Every (loops)**: 1, 2, 4 or 8.
+
+## Song arc
+
+Lets the whole song build up and come down. See
+[Playing together](05-playing-together.md#song-arc).
 
 ## Presets
 
