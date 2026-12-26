@@ -1,258 +1,178 @@
+import { useRef } from 'preact/hooks';
+import { arcActive, arcPhase, tensionAt, type SongArc } from '../../core/engine/arc';
 import { phraseActive } from '../../core/engine/phrasing';
-import { interplayActive } from '../../core/engine/interplay';
 import { Chord } from '../../core/theory/chord';
-import { NOTE_NAMES, noteName, pitchClassOf } from '../../core/theory/note';
 import type { TrackState } from '../../state/project';
-import { outputLabel } from '../../io/local/ports';
-import { Icon, Slider } from '../components/controls';
-import { OctaveControl } from '../components/OctaveControl';
-import { RATE_LABELS } from '../components/TrackTiming';
+import { latestChange } from '../changes';
+import { Icon } from '../components/controls';
 import { PatternView } from '../components/PatternView';
-import { PARAM_SCHEMA, typeLabel } from '../paramSchema';
-import { useLive, useStore, store } from '../store';
+import { useLive, useStore } from '../store';
 
+/** Overview: the chords, what changed last, and one low row per track. */
 export function Performance() {
   const s = useStore();
   const p = s.project;
   return (
     <div class="performance">
-      <HarmonyStrip />
-      <div class="perf-body">
-        <main class="lanes">
-          {p.tracks.map((t) => (
-            <Lane key={t.id} track={t} />
-          ))}
-          <button type="button" class="add-track" onClick={() => s.addTrack()}>
-            <Icon name="plus" /> Add track
-          </button>
-        </main>
-        <aside class="side">
-          <NowPlaying />
-          <ScaleStrip />
-          <Evolution />
-        </aside>
+      <Progression />
+      <div class="perf-status">
+        <LatestChange />
+        {arcActive(p.arc) && <ArcPosition arc={p.arc} />}
       </div>
+      <ul class="lanes" aria-label="Tracks">
+        {p.tracks.map((t) => (
+          <Lane key={t.id} track={t} />
+        ))}
+      </ul>
+      {/* On phones the track strip is hidden here, and its Add button with it. */}
+      <button type="button" class="phone-only add-track" onClick={() => s.addTrack()}>
+        <Icon name="plus" size={16} /> Add track
+      </button>
     </div>
   );
 }
 
-function HarmonyStrip() {
+/** The whole progression is one button to Harmony; chords are as wide as they last. */
+function Progression() {
   const s = useStore();
   const p = s.project;
-  const harmony = s.sequencer.currentHarmony;
-  const bar = useLive((l) => (s.sequencer.playing ? l.bar : -1));
-  const currentIndex = bar >= 0 ? s.sequencer.harmonyAt(bar).stepIndex : -1;
-  const nextMutation = (() => {
-    if (bar < 0) return undefined;
-    const intervals = p.tracks.filter((t) => !t.frozen).map((t) => t.mutationIntervalBars);
-    if (!intervals.length) return undefined;
-    const until = Math.min(...intervals.map((i) => i - (bar % i)));
-    const interval = Math.min(...intervals);
-    return { until, progress: 1 - until / interval };
-  })();
+  const scale = s.sequencer.currentHarmony.scale;
+  const step = useLive((l) => (s.sequencer.playing ? l.step : -1));
+  const now = step >= 0 ? s.sequencer.harmonyAt(Math.floor(step / p.stepsPerBar)) : undefined;
+  const chords = p.progression.map((c) => ({ bars: c.bars, chord: Chord.fromDegree(scale, c.degree, c.size ?? 3) }));
   return (
-    <section class="card harmony-strip" aria-label="Harmony">
-      <span class="eyebrow">Progression</span>
-      <div class="chords">
-        {p.progression.map((step, i) => {
-          const chord = Chord.fromDegree(harmony.scale, step.degree, step.size ?? 3);
-          return (
-            <button
-              type="button"
-              class={`chord-chip ${i === currentIndex ? 'active' : ''}`}
-              onClick={() => s.go({ name: 'harmony' })}
-              aria-label={`${chord.symbol()}, ${step.bars} bars. Edit progression`}
-            >
-              <b>{chord.symbol()}</b>
-              <span class="mono muted">
-                {chord.roman()} · {step.bars}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <div class="mutation-meter">
-        <div class="row-between small">
-          <span class="muted">Next mutation</span>
-          <span class="mono">{nextMutation ? `in ${nextMutation.until} bar${nextMutation.until === 1 ? '' : 's'}` : '—'}</span>
-        </div>
-        <div class="meter">
-          <div style={{ width: `${(nextMutation?.progress ?? 0) * 100}%` }} />
-        </div>
-      </div>
-    </section>
+    <button
+      type="button"
+      class="chords"
+      onClick={() => s.go({ name: 'harmony' })}
+      aria-label={`Progression ${chords.map((c) => c.chord.symbol()).join(', ')}. Edit progression`}
+    >
+      {chords.map(({ bars, chord }, i) => {
+        const active = i === now?.stepIndex;
+        const done = active ? (now.barInChord + ((step % p.stepsPerBar) + 1) / p.stepsPerBar) / bars : 0;
+        return (
+          <span class={`chord ${active ? 'active' : ''}`} style={{ flexGrow: bars }} title={`${bars} bar${bars === 1 ? '' : 's'}`}>
+            <b>{chord.symbol()}</b>
+            <span class="mono">{chord.roman()}</span>
+            {active && <i style={{ transform: `scaleX(${Math.min(1, done)})` }} />}
+          </span>
+        );
+      })}
+    </button>
+  );
+}
+
+function LatestChange() {
+  const s = useStore();
+  const change = latestChange(s.log);
+  if (!change) return <span class="last-change">Changes appear here while playing</span>;
+  const { entry, more } = change;
+  return (
+    <span class="last-change">
+      <span class="swatch small" style={{ background: entry.color }} />
+      <span class="mono">Bar {entry.bar + 1}</span>
+      <span class="last-change-text">
+        {entry.text}
+        {more > 0 && ` · ${more} more`}
+      </span>
+    </span>
+  );
+}
+
+const ARC_W = 120;
+const ARC_POINTS = 60;
+const arcY = (arc: SongArc, x: number) => 21 - 20 * tensionAt(arc, x * arc.bars * 0.9999);
+
+function arcPath(arc: SongArc, to: number): string {
+  const points = Array.from({ length: Math.floor(to * ARC_POINTS) + 1 }, (_, i) => i / ARC_POINTS);
+  return 'M' + [...points, to].map((x) => `${(x * ARC_W).toFixed(1)} ${arcY(arc, x).toFixed(1)}`).join('L');
+}
+
+/** Where the song is in its slow build-up and release. */
+function ArcPosition({ arc }: { arc: SongArc }) {
+  const s = useStore();
+  const bar = useLive((l) => (s.sequencer.playing && l.step >= 0 ? l.bar : -1));
+  const playing = bar >= 0;
+  const at = playing ? bar % arc.bars : 0;
+  const x = at / arc.bars;
+  const word = playing ? arcPhase(arc, bar) : 'Song arc';
+  return (
+    <span
+      class="arc"
+      role="img"
+      aria-label={playing ? `Song arc: ${word.toLowerCase()}, bar ${at + 1} of ${arc.bars}` : `Song arc of ${arc.bars} bars`}
+      title={`Song arc: one slow build-up and release over ${arc.bars} bars`}
+    >
+      <span class="arc-word">{word}</span>
+      <svg viewBox={`0 0 ${ARC_W} 22`} preserveAspectRatio="none" aria-hidden="true">
+        <path d={arcPath(arc, 1)} stroke="var(--line-2)" stroke-width="2" />
+        {playing && <path d={arcPath(arc, x)} stroke="var(--muted)" stroke-width="2" />}
+        {playing && <path d={`M${(x * ARC_W).toFixed(1)} ${arcY(arc, x).toFixed(1)}h.01`} stroke="var(--text)" stroke-width="8" stroke-linecap="round" />}
+      </svg>
+      <span class="mono">{playing ? `${at + 1}/${arc.bars}` : `${arc.bars} bars`}</span>
+    </span>
   );
 }
 
 function Lane({ track }: { track: TrackState }) {
   const s = useStore();
   const rt = s.sequencer.track(track.id);
-  const quick = PARAM_SCHEMA[track.generator.type].filter((c) => c.kind === 'range').slice(0, 3);
-  const params = track.generator.params as unknown as Record<string, number>;
   const out = s.trackOutput(track);
-  const device = s.device(track.deviceId);
-  const portOk = s.portAvailable(out.portName);
-  const resting = useLive((l) => !!track.phrase && s.sequencer.playing && l.step >= 0 && !phraseActive(track.phrase, l.bar));
-  const answering = track.phrase?.answer ? s.project.tracks.find((t) => t.id === track.phrase!.answer!.from) : undefined;
-  return (
-    <article class={`lane ${resting ? 'resting' : ''}`} style={{ '--accent': track.color }}>
-      <div class="lane-head">
-        <div class="row gap-s">
-          <span class="swatch" />
-          <button type="button" class="lane-name" onClick={() => s.go({ name: 'track', trackId: track.id })}>
-            {track.name}
-          </button>
-          <span class="type-pill">{typeLabel(track.generator.type)}</span>
-        </div>
-        <span class={`small ${portOk ? 'muted' : 'warn'}`} title={portOk ? '' : 'Port not connected'}>
-          {outputLabel(out.portName, out.channel, device?.name)}
-        </span>
-        {rt && (rt.pattern.lengthSteps !== 16 || (track.rate ?? 1) !== 1) && (
-          <span class="phrase-badge small">
-            {rt.pattern.lengthSteps} steps · {RATE_LABELS[track.rate ?? 1]}
-          </span>
-        )}
-        {track.phrase && (
-          <span class="phrase-badge small">
-            {track.phrase.role === 'call' ? 'Call' : answering ? `Answers ${answering.name}` : 'Response'} · {track.phrase.bars} bar
-            {track.phrase.bars > 1 ? 's' : ''}
-          </span>
-        )}
-        {interplayActive(track.interplay) && (
-          <span class="phrase-badge small" title="Listens to these tracks">
-            ↔ {track.interplay.listenTo.map((id) => s.project.tracks.find((t) => t.id === id)?.name).filter(Boolean).join(', ')}
-          </span>
-        )}
-        <OctaveControl track={track} compact />
-        <div class="row gap-s lane-buttons">
-          <button type="button" class="square" aria-pressed={track.muted} aria-label={`Mute ${track.name}`} onClick={() => s.updateTrack(track.id, { muted: !track.muted })}>
-            <Icon name={track.muted ? 'mute' : 'speaker'} />
-          </button>
-          <button type="button" class="square" aria-pressed={track.solo} aria-label={`Solo ${track.name}`} onClick={() => s.updateTrack(track.id, { solo: !track.solo })}>
-            <Icon name="solo" />
-          </button>
-          <button type="button" class="square" aria-label={`New pattern for ${track.name}`} onClick={() => s.regenerate(track.id)}>
-            <Icon name="dice" />
-          </button>
-          <button type="button" class="square" aria-label={`Edit ${track.name}`} onClick={() => s.go({ name: 'track', trackId: track.id })}>
-            <Icon name="sliders" />
-          </button>
-        </div>
-      </div>
-      <div class="lane-pattern">
-        {rt && <PatternView track={track} pattern={rt.pattern} harmony={s.sequencer.currentHarmony} height={track.generator.type === 'drums' ? 132 : 112} showLabels={track.generator.type === 'drums'} />}
-      </div>
-      <div class="lane-params">
-        {quick.map((c) =>
-          c.kind === 'range' ? (
-            <Slider
-              compact
-              label={c.label}
-              value={params[c.key] ?? c.min}
-              min={c.min}
-              max={c.max}
-              step={c.step}
-              format={c.format}
-              color={track.color}
-              onInput={(v) => s.setTrackParam(track.id, c.key, v)}
-            />
-          ) : null,
-        )}
-        {quick.length === 0 && <span class="hint">Open the track to edit its voices.</span>}
-      </div>
-    </article>
+  const offline = !s.portAvailable(out.portName);
+  const silent = track.muted || (s.project.tracks.some((t) => t.solo) && !track.solo);
+  const resting = useLive(
+    (l) =>
+      s.sequencer.playing &&
+      l.step >= 0 &&
+      ((!!track.phrase && !phraseActive(track.phrase, l.bar)) || s.sequencer.restsInArc(track.id, l.bar)),
   );
-}
-
-function NowPlaying() {
-  const s = useStore();
-  const now = useLive((l) => {
-    const t = performance.now();
-    const out: Record<string, string> = {};
-    for (const [id, n] of Object.entries(l.now)) {
-      if (n.until + 150 <= t) continue;
-      const track = store.project.tracks.find((x) => x.id === id);
-      out[id] = n.notes.map((note) => (track ? drumName(track, note) : undefined) ?? noteName(note)).join(' ');
-    }
-    return out;
-  });
+  // The outline lights up when this track changes, not when the page opens.
+  const changed = s.log.find((e) => e.trackId === track.id)?.id ?? 0;
+  const seen = useRef(changed);
+  const state = offline
+    ? { icon: 'unplug', text: `Offline: ${s.device(track.deviceId)?.name ?? out.portName}`, cls: 'warn' }
+    : resting
+      ? { icon: 'pause', text: 'Resting', cls: '' }
+      : track.frozen
+        ? { icon: 'snow', text: 'Frozen', cls: '' }
+        : undefined;
   return (
-    <section class="card">
-      <h2 class="eyebrow">Now playing</h2>
-      <div class="now-list">
-        {s.project.tracks.map((t) => (
-          <div class="row-between">
-            <span>{t.name}</span>
-            <span class="mono now-note" style={{ color: t.color }}>
-              {now[t.id] ?? '·'}
+    <li class={`lane ${silent ? 'silent' : ''} ${resting ? 'resting' : ''} ${offline ? 'offline' : ''}`} style={{ '--accent': track.color }}>
+      <button
+        type="button"
+        class="lane-open"
+        aria-label={`Open ${track.name}${state ? `. ${state.text}` : ''}`}
+        onClick={() => s.go({ name: 'track', trackId: track.id })}
+      >
+        <span class="lane-who">
+          <span class="lane-name">
+            <span class="swatch" />
+            <span class="lane-title">{track.name}</span>
+            <Icon name="forward" size={16} />
+          </span>
+          {state && (
+            <span class={`lane-state ${state.cls}`}>
+              <Icon name={state.icon} size={14} />
+              <span>{state.text}</span>
             </span>
-          </div>
-        ))}
+          )}
+        </span>
+        <span class="lane-pattern">
+          {rt && <PatternView track={track} pattern={rt.pattern} harmony={s.sequencer.currentHarmony} overview />}
+          {changed !== seen.current && <span key={changed} class="lane-flash" />}
+        </span>
+      </button>
+      <div class="lane-buttons">
+        <button type="button" class="square" aria-pressed={track.muted} aria-label={`Mute ${track.name}`} onClick={() => s.updateTrack(track.id, { muted: !track.muted })}>
+          <Icon name={track.muted ? 'mute' : 'speaker'} />
+        </button>
+        <button type="button" class="square" aria-pressed={track.solo} aria-label={`Solo ${track.name}`} onClick={() => s.updateTrack(track.id, { solo: !track.solo })}>
+          <Icon name="solo" />
+        </button>
+        <button type="button" class="square lane-dice" aria-label={`New pattern for ${track.name}`} onClick={() => s.regenerate(track.id)}>
+          <Icon name="dice" />
+        </button>
       </div>
-    </section>
-  );
-}
-
-function ScaleStrip() {
-  const s = useStore();
-  const scale = s.sequencer.currentHarmony.scale;
-  const pcs = scale.pitchClasses();
-  const sounding = useLive((l) => {
-    const t = performance.now();
-    const map: Record<number, string> = {};
-    for (const [id, n] of Object.entries(l.now)) {
-      if (n.until + 150 < t) continue;
-      const track = store.project.tracks.find((x) => x.id === id);
-      if (!track || track.generator.type === 'drums') continue; // drum notes aren't pitches
-      const color = track.color;
-      for (const note of n.notes) map[pitchClassOf(note)] = color;
-    }
-    return map;
-  });
-  return (
-    <section class="card">
-      <h2 class="eyebrow">
-        Scale · {NOTE_NAMES[scale.root]} {scale.mode}
-      </h2>
-      <div class="scale-strip">
-        {NOTE_NAMES.map((name, pc) => {
-          const inScale = pcs.includes(pc);
-          const color = sounding[pc];
-          return (
-            <div
-              class={`key ${inScale ? 'in' : ''} ${pc === scale.root ? 'root' : ''}`}
-              style={color ? { background: color, color: 'var(--on-accent)' } : undefined}
-            >
-              {name}
-            </div>
-          );
-        })}
-      </div>
-      <p class="hint">Light cells are in the scale; coloured cells are sounding now.</p>
-    </section>
-  );
-}
-
-function drumName(track: TrackState, note: number): string | undefined {
-  if (track.generator.type !== 'drums') return undefined;
-  return track.generator.params.voices.find((v) => v.note === note)?.name;
-}
-
-function Evolution() {
-  const s = useStore();
-  return (
-    <section class="card">
-      <h2 class="eyebrow">Evolution</h2>
-      {s.log.length === 0 && <p class="hint">Mutations appear here while playing.</p>}
-      <ol class="log">
-        {s.log.slice(0, 8).map((e) => (
-          <li key={e.id}>
-            <span class="mono muted">{String(e.bar + 1).padStart(3, '0')}</span>
-            <span class="swatch small" style={{ background: e.color }} />
-            <span>{e.text}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
+    </li>
   );
 }

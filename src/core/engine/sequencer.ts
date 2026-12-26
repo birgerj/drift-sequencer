@@ -329,13 +329,20 @@ export class Sequencer {
     };
   }
 
+  /** Whether a track sits out this bar at the end of a song arc. */
+  restsInArc(trackId: string, bar: number): boolean {
+    const arc = this.project.arc;
+    if (!arcActive(arc)) return false;
+    const melodic = this.project.tracks.filter((x) => (x.generator.type === 'motif' || x.generator.type === 'arp') && !x.muted && !x.solo && !x.phrase);
+    return melodic[restingTrack(arc, bar, melodic.length)]?.id === trackId;
+  }
+
   /** Shape a track's notes by the song arc; near its end one melodic track rests. */
   private arcNotes(rt: TrackRuntime, notes: ScheduledNote[], step: number, bar: number): ScheduledNote[] {
     const arc = this.project.arc;
     if (!arcActive(arc) || notes.length === 0) return notes;
     const t = rt.config;
-    const melodic = this.project.tracks.filter((x) => (x.generator.type === 'motif' || x.generator.type === 'arp') && !x.muted && !x.solo && !x.phrase);
-    if (melodic[restingTrack(arc, bar, melodic.length)]?.id === t.id) return [];
+    if (this.restsInArc(t.id, bar)) return [];
     return applyArc(notes, {
       arc,
       tension: tensionAt(arc, bar),

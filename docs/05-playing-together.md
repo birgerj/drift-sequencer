@@ -57,7 +57,6 @@ tab.
    the others aren't playing, so two parts don't double each other.
 4. **Strength** sets how strictly the rules apply.
 
-The lane on the performance screen shows a badge such as *↔ Lead*.
 Muted tracks aren't heard. The pattern view shows the track's own
 pattern; the listening happens as it plays.
 

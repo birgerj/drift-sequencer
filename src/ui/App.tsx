@@ -22,7 +22,7 @@ export function App() {
   const pwaState = usePwa();
   useShortcuts();
   return (
-    <div class="shell">
+    <div class={`shell view-${v.name}`}>
       <Rail canInstall={pwaState.canInstall} />
       <main class="detail" key={v.name === 'track' ? v.trackId : v.name}>
         {v.name === 'performance' && <Performance />}

@@ -6,7 +6,6 @@ import { Midi } from '../io/midi/messages';
 import { defaultConfig, type GeneratorConfig } from '../core/generators/registry';
 import type { TrackType } from '../core/generators/types';
 import { presetCcValues, type InstrumentDefinition } from '../core/instruments/instrument';
-import type { MidiNote } from '../core/theory/note';
 import type { Pattern } from '../core/pattern/pattern';
 import { resizePattern, toChordDegrees } from '../core/pattern/edit';
 import { Rng } from '../core/random/rng';
@@ -101,6 +100,8 @@ export interface LogEntry {
   bar: number;
   text: string;
   color: string;
+  /** The track that changed; not set for the progression. */
+  trackId?: string;
 }
 
 /** Fast-changing playback state, read by components in an animation frame. */
@@ -108,14 +109,11 @@ export interface LiveState {
   step: number;
   bar: number;
   chord: string;
-  /** Last sounding notes per track, and when they stop. */
-  now: Record<string, { notes: MidiNote[]; until: number }>;
 }
 
 type Pending =
   | { at: number; kind: 'step'; step: number; bar: number }
-  | { at: number; kind: 'chord'; chord: string }
-  | { at: number; kind: 'note'; trackId: string; notes: MidiNote[]; until: number };
+  | { at: number; kind: 'chord'; chord: string };
 
 /**
  * Application state + actions. The UI calls actions and re-renders on
@@ -199,7 +197,7 @@ export class AppStore {
   shared: { name: string; scene?: string } | undefined;
   /** Open tab of the track detail pane; kept when switching tracks. */
   trackTab: SectionId = 'pattern';
-  readonly live: LiveState = { step: -1, bar: 0, chord: '', now: {} };
+  readonly live: LiveState = { step: -1, bar: 0, chord: '' };
 
   private listeners = new Set<() => void>();
   private pending: Pending[] = [];
@@ -599,18 +597,20 @@ export class AppStore {
         this.visuals?.send({ t: 'chord', name: chord.symbol(), pcs: [...chord.tones], at: toEpoch(this.lastStepAt) });
       }),
       ev.on('note', ({ trackId, notes, velocity, timeMs, durationMs }) => {
-        this.pending.push({ at: timeMs, kind: 'note', trackId, notes, until: timeMs + durationMs });
         this.visuals?.send({ t: 'note', track: trackId, notes: [...notes], vel: velocity, at: toEpoch(timeMs), dur: durationMs });
       }),
       ev.on('lfo', ({ trackId, value, timeMs }) => this.visuals?.send({ t: 'lfo', track: trackId, value, at: toEpoch(timeMs) })),
       ev.on('mutation', ({ trackId, bar, kind }) => {
         const t = this.project.tracks.find((x) => x.id === trackId);
         const text =
-          kind === 'theme' ? 'back to the theme' : kind === 'recall' ? 'recalls an earlier variation' : kind === 'develop' ? 'develops the theme' : 'pattern mutated';
-        if (t) this.addLog(bar, `${t.name} · ${text}`, t.color);
+          kind === 'theme' ? 'returns to the theme' : kind === 'recall' ? 'recalls an earlier variation' : kind === 'develop' ? 'develops the theme' : 'varies its pattern';
+        if (t) this.addLog(bar, `${t.name} ${text}`, t.color, trackId);
       }),
       ev.on('transport', ({ playing }) => {
-        if (playing) this.harmonyChanges = 0;
+        if (playing) {
+          this.harmonyChanges = 0;
+          this.log = []; // bars count from 1 again
+        }
         void keepAwake(playing);
         updateMediaSession(this.project.name, playing);
         this.notify();
@@ -634,7 +634,6 @@ export class AppStore {
     this.project = project;
     this.sequencer = this.createSequencer(project);
     this.live.step = -1;
-    this.live.now = {};
     this.log = [];
     this.view = { name: 'performance' };
     saveSettings({ lastProjectId: project.id });
@@ -814,7 +813,7 @@ export class AppStore {
     const lengthSteps = t.generator.params.lengthSteps;
     const generator = { ...t.generator, params: { ...t.generator.params, voices: presetVoices(preset) } };
     this.updateTrack(id, { generator, userPattern: presetPattern(preset, lengthSteps), frozen: true });
-    this.addLog(Math.max(0, this.live.bar), `${t.name} · ${preset.name}`, t.color);
+    this.addLog(Math.max(0, this.live.bar), `${t.name} loads ${preset.name}`, t.color, id);
     this.showToast(`${preset.name} loaded (suggested ${preset.bpm} BPM). Frozen; unfreeze to let it evolve.`);
   }
 
@@ -914,7 +913,7 @@ export class AppStore {
     const seed = Math.floor(Math.random() * 2 ** 32);
     this.updateTrack(id, { userPattern: undefined, seed });
     this.sequencer.track(id)?.regenerate(seed);
-    if (t) this.addLog(Math.max(0, this.live.bar), `${t.name} · new pattern`, t.color);
+    if (t) this.addLog(Math.max(0, this.live.bar), `${t.name} gets a new pattern`, t.color, id);
     this.notify();
   }
 
@@ -1067,7 +1066,7 @@ export class AppStore {
       this.change((p) => ({ ...p, progression }));
     } else this.varyProgression(evolve.style, rng);
     this.evolvedProgression = this.project.progression;
-    this.addLog(bar, `Progression · ${this.progressionLabel()}`, '#f2f4f7');
+    this.addLog(bar, `New chords: ${this.progressionLabel()}`, '#f2f4f7');
   }
 
   // ---------- instruments ----------
@@ -1186,8 +1185,8 @@ export class AppStore {
 
   // ---------- live loop ----------
 
-  addLog(bar: number, text: string, color: string): void {
-    this.log = [{ id: ++this.logId, bar, text, color }, ...this.log].slice(0, 30);
+  addLog(bar: number, text: string, color: string, trackId?: string): void {
+    this.log = [{ id: ++this.logId, bar, text, color, trackId }, ...this.log].slice(0, 30);
     this.notify();
   }
 
@@ -1204,12 +1203,10 @@ export class AppStore {
               this.live.step = p.step;
               this.live.bar = p.bar;
               this.onLiveStep(p.step);
-            } else if (p.kind === 'chord') this.live.chord = p.chord;
-            else this.live.now[p.trackId] = { notes: p.notes, until: p.until };
+            } else this.live.chord = p.chord;
           }
         }
       }
-      if (!this.sequencer.playing && this.pending.length === 0) this.live.now = {};
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);

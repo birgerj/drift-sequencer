@@ -20,9 +20,8 @@ The left bar is always there, on every screen.
   [Harmony](04-harmony.md).
 - **Connect MIDI**: shown until MIDI is connected.
 - **Track list**: every track with its type and device. On the right you
-  see the notes it plays right now, or its number: press `1`–`9` to jump
-  to that track. Muted tracks are dimmed. **+ Add track** adds a new
-  Motif track and opens it.
+  see its number: press `1`–`9` to jump to that track. Muted tracks are
+  dimmed. **+ Add track** adds a new Motif track and opens it.
 - **Clock out**: which device receives MIDI clock and start/stop, or *Off*.
 - **Overview**, **Harmony**, **Projects**, **Devices**: the main
   screens.
@@ -32,38 +31,37 @@ The left bar is always there, on every screen.
 ## Progression
 
 The strip at the top shows the chord progression: each chord with its
-roman numeral and length in bars. The chord playing now lights up. Click a
-chord to edit the progression in [Harmony](04-harmony.md).
+roman numeral, as wide as it lasts. The chord playing now lights up, with
+a line that shows how far it is. Click the strip to edit the progression
+in [Harmony](04-harmony.md).
 
-**Next mutation** counts down to the next bar where a track changes.
+Below it:
 
-## Lanes
+- **Latest change**: what changed last and at which bar, such as *Keys
+  develops the theme*. *2 more* means two other changes on the same bar.
+- **Song arc**: where the song is in its slow build-up and release. Only
+  shown when the [song arc](05-playing-together.md#song-arc) is on.
 
-Every track has a lane:
+## Tracks
 
-- **Name**: opens the [track editor](03-tracks.md). Next to it is the
-  track type, and below it the device and channel. The port turns into a
-  warning when it isn't connected.
-- **Badges** show non-default settings: pattern length and speed (for
-  example *64 steps · ×1*), a call-and-response role, or which tracks it
-  listens to (*↔ Lead*). See [Playing together](05-playing-together.md).
-- **Octave**: − and + shift the whole track by octaves.
-- **M**, **S**: mute and solo.
-- **Dice**: a new pattern. **Sliders**: open the track editor.
-- **Pattern view**: the pattern with a moving playhead. Melodic notes are
-  drawn by pitch; drum lanes show one row per voice.
-- **Quick knobs**: the first three settings of the track type, such as
-  *Density* and *Mutation*.
+Every track has one row:
 
-A lane dims while its call-and-response phrase is resting.
+- **Name** and **pattern**: click either to open the
+  [track editor](03-tracks.md), where you find all settings. The pattern
+  has a moving playhead and lights up briefly when it changes. Melodic
+  notes are drawn by pitch; drums show one line per voice that plays.
+- **Mute**, **solo** and **dice** (a new pattern).
 
-## The right column
+A row also shows when something is different:
 
-- **Now playing**: the notes each track plays at this moment.
-- **Scale**: a 12-note keyboard. Light keys are in the scale; coloured
-  keys are sounding now.
-- **Evolution**: the last changes, by bar: *pattern mutated*, *back to the
-  theme* and so on.
+- **Grey pattern, open square**: muted, or another track is on solo.
+- **Frozen**: the pattern doesn't change by itself.
+- **Resting**: silent for now, because of call and response or the end of
+  the song arc.
+- **Offline**: the track's MIDI port isn't connected.
+
+On phones the track strip at the top is hidden on this screen, and
+**+ Add track** is below the last track.
 
 ## Visuals
 

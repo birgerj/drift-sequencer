@@ -14,8 +14,11 @@ interface Props {
   track: TrackState;
   pattern: Pattern;
   harmony: Harmony;
-  height: number;
+  /** Fixed height in pixels; without it the canvas fills its (positioned) parent. */
+  height?: number;
   showLabels?: boolean;
+  /** Low overview rows: only drum voices that play, and long sounding notes tinted instead of white. */
+  overview?: boolean;
 }
 
 // Colours come from the tokens in styles.css.
@@ -30,42 +33,44 @@ const HOT = () => cssVar('--canvas-hot', '#fff');
  * Canvas piano roll (melodic tracks) or step grid (drums) with a live
  * playhead. Redraws only when the step or the pattern changes.
  */
-export function PatternView({ track, pattern, harmony, height, showLabels }: Props) {
+export function PatternView({ track, pattern, harmony, height, showLabels, overview }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const propsRef = useRef({ track, pattern, harmony, showLabels });
-  propsRef.current = { track, pattern, harmony, showLabels };
+  const propsRef = useRef({ track, pattern, harmony, showLabels, overview });
+  propsRef.current = { track, pattern, harmony, showLabels, overview };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
     let width = 0;
+    let h = 0;
     let lastKey = '';
     let raf = 0;
     const ro = new ResizeObserver(() => {
       width = canvas.clientWidth;
+      h = height ?? canvas.clientHeight;
       const dpr = window.devicePixelRatio || 1;
       canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+      canvas.height = Math.round(h * dpr);
       lastKey = '';
     });
     ro.observe(canvas);
 
     let lastInputs: unknown[] = [];
     const frame = () => {
-      const { track: t, showLabels: labels } = propsRef.current;
+      const { track: t, showLabels: labels, overview: low } = propsRef.current;
       // Read live engine state so mutations show up the moment they happen.
       const own = store.sequencer.track(t.id)?.pattern ?? propsRef.current.pattern;
       // A responder that answers another track shows the answer it will play.
       const answer = t.phrase?.role === 'response' ? t.phrase.answer : undefined;
       const source = answer ? store.sequencer.track(answer.from)?.pattern : undefined;
       const p = answer && source ? cachedAnswer(source, answer.transform, store.project.stepsPerBar, t.phrase!.bars) : own;
-      const h = store.sequencer.currentHarmony ?? propsRef.current.harmony;
+      const harm = store.sequencer.currentHarmony ?? propsRef.current.harmony;
       const step = store.sequencer.playing ? store.live.step : -1;
       const key = `${step}|${width}`;
-      const inputs = [p, t, h];
+      const inputs = [p, t, harm];
       if (key !== lastKey || inputs.some((x, i) => x !== lastInputs[i])) {
         lastKey = key;
         lastInputs = inputs;
-        draw(canvas, width, height, t, p, h, step, !!labels);
+        draw(canvas, width, h, t, p, harm, step, !!labels, !!low);
       }
       raf = requestAnimationFrame(frame);
     };
@@ -76,7 +81,7 @@ export function PatternView({ track, pattern, harmony, height, showLabels }: Pro
     };
   }, [height]);
 
-  return <canvas ref={canvasRef} class="pattern-view" style={{ height: `${height}px` }} aria-label={`${track.name} pattern`} role="img" />;
+  return <canvas ref={canvasRef} class="pattern-view" style={height === undefined ? undefined : { height: `${height}px` }} aria-label={`${track.name} pattern`} role="img" />;
 }
 
 let answerCache: { key: unknown[]; pattern: Pattern } | undefined;
@@ -97,6 +102,7 @@ function draw(
   harmony: Harmony,
   step: number,
   labels: boolean,
+  overview: boolean,
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx || width === 0) return;
@@ -123,8 +129,11 @@ function draw(
   }
 
   if (track.generator.type === 'drums') {
-    const voices = (track.generator.params as DrumParams).voices;
-    const rowH = height / Math.max(1, voices.length);
+    const all = (track.generator.params as DrumParams).voices;
+    const played = new Set(pattern.events.map((e) => (e.pitch.kind === 'fixed' ? e.pitch.note : -1)));
+    const voices = overview ? all.filter((v) => played.has(v.note)) : all;
+    const rowH = height / Math.max(overview ? 4 : 1, voices.length);
+    const inset = Math.min(2, rowH * 0.15); // low rows keep most of their height
     voices.forEach((v, row) => {
       const y = row * rowH;
       if (labels) {
@@ -135,8 +144,9 @@ function draw(
       }
       for (const e of pattern.events) {
         if (e.pitch.kind !== 'fixed' || e.pitch.note !== v.note) continue;
-        const x = sx(e.step) + 1.5;
-        const cw = w / len - 3;
+        const gapX = Math.min(1.5, (w / len) * 0.15);
+        const x = sx(e.step) + gapX;
+        const cw = w / len - 2 * gapX;
         ctx.globalAlpha = 0.35 + 0.65 * (e.probability ?? 1);
         ctx.fillStyle = e.step === local ? HOT() : color;
         const r = e.ratchet ?? 1;
@@ -144,9 +154,9 @@ function draw(
           // Ratchets: split the cell into r slices.
           const gap = 1.5;
           const sw = (cw - gap * (r - 1)) / r;
-          for (let i = 0; i < r; i++) roundRect(ctx, x + i * (sw + gap), y + 2, sw, rowH - 4, 2);
-        } else roundRect(ctx, x, y + 2, cw, rowH - 4, 3);
-        if (e.condition && cw >= 16) {
+          for (let i = 0; i < r; i++) roundRect(ctx, x + i * (sw + gap), y + inset, sw, rowH - 2 * inset, 2);
+        } else roundRect(ctx, x, y + inset, cw, rowH - 2 * inset, 3);
+        if (e.condition && cw >= 16 && rowH >= 11) {
           ctx.globalAlpha = 1;
           ctx.fillStyle = cssVar('--on-accent');
           ctx.font = '600 9px "JetBrains Mono", monospace';
@@ -198,9 +208,16 @@ function draw(
           ctx.stroke();
         }
         ctx.globalAlpha = acid && !e.accent ? 0.55 : 1;
-        ctx.fillStyle = active ? HOT() : color;
+        // A pad that always sounds would always be white.
+        const held = overview && e.length >= stepsPerBar - 1;
+        ctx.fillStyle = active && !held ? HOT() : color;
         for (const n of notes) {
-          roundRect(ctx, sx(e.step) + 1, y(n) + 1, Math.max(3, (e.length / len) * w - 2), Math.max(2, rowH - 2), 2);
+          roundRect(ctx, sx(e.step) + 1, y(n) + 1, Math.max(3, (e.length / len) * w - 2), Math.max(overview ? 3 : 2, rowH - 2), 2);
+        }
+        if (active && held) {
+          ctx.globalAlpha = 0.4;
+          ctx.fillStyle = HOT();
+          for (const n of notes) roundRect(ctx, sx(e.step) + 1, y(n) + 1, Math.max(3, (e.length / len) * w - 2), Math.max(overview ? 3 : 2, rowH - 2), 2);
         }
         ctx.globalAlpha = 1;
         if (n0 !== undefined) prev = { x: sx(e.step) + Math.max(3, (e.length / len) * w - 2), y: y(n0) + rowH / 2 };

@@ -165,6 +165,8 @@ export function Card(props: { title?: string; actions?: ComponentChildren; child
 const PATHS: Record<string, string> = {
   play: 'M7 4.5v15l12-7.5z',
   stop: 'M6 6h12v12H6z',
+  pause: 'M8 6v12M16 6v12',
+  unplug: 'M8 3v4M16 3v4M6 7h12v4a6 6 0 0 1-6 6M12 17v4M3 3l18 18',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   back: 'M15 5l-7 7 7 7',

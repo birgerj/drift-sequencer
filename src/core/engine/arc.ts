@@ -34,6 +34,13 @@ export function tensionAt(arc: SongArc, bar: number): number {
   return REST + (1 - REST) * (x < PEAK ? smooth(x / PEAK) : smooth(1 - (x - PEAK) / (1 - PEAK)));
 }
 
+/** The part of the arc a bar is in, in words. */
+export function arcPhase(arc: SongArc, bar: number): 'Building up' | 'Peak' | 'Winding down' {
+  const bars = Math.max(1, arc.bars);
+  const x = (bar % bars) / bars;
+  return x < PEAK - 0.08 ? 'Building up' : x < PEAK + 0.08 ? 'Peak' : 'Winding down';
+}
+
 /**
  * Which of `count` melodic tracks rests at this bar: at the end of every arc
  * one of them is silent for a few bars, each time another one. -1 = nobody.
