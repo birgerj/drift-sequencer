@@ -19,9 +19,10 @@ build output and not committed.
 
 **Publishing:** every push to `main` runs the tests, builds the app and
 uploads `standalone/` as a zip (workflow artifact `drift-<sha>`, kept 90
-days; `.github/workflows/publish.yml`). Pushing a tag `v*` also attaches
-`drift-<tag>.zip` to a GitHub Release. Unzip it onto any static host
-(https is needed for the app install and offline mode).
+days; `.github/workflows/publish.yml`). It also publishes the build to
+GitHub Pages, at https://birgerj.github.io/drift-sequencer/. Publishing a
+GitHub Release (tag `v*`) attaches `drift-<tag>.zip` to it. Unzip it onto
+any static host (https is needed for the app install and offline mode).
 Optional repository variable `PUBLIC_URL`: the https URL of that host, so a
 `file://` copy can download the sample packs from it.
 

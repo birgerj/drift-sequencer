@@ -1,7 +1,9 @@
-name: Test and package
+name: Test and publish
 
 # Every push to main: run the tests, build the standalone app and publish it as
-# a zip (workflow artifact "drift-<sha>") to host on any static web server.
+# a zip (workflow artifact "drift-<sha>") to host on any static web server, and
+# on GitHub Pages (https://birgerj.github.io/drift-sequencer/).
+# One-time setup for Pages: Settings → Pages → Source: "GitHub Actions".
 # Publishing a GitHub Release (tag like v1.2.0) attaches drift-v1.2.0.zip to it.
 # Pull requests only run the tests and the build.
 #
@@ -51,8 +53,30 @@ jobs:
           path: ${{ steps.zip.outputs.name }}.zip
           retention-days: 90
 
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: standalone
+
       - name: Release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" "${{ steps.zip.outputs.name }}.zip" --clobber
+
+  pages:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

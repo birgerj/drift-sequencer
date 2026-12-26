@@ -21,8 +21,9 @@ knobs instead of the mouse.
 
 ## Open Drift
 
-- **In the browser:** host the build zip (see [Development](docs/11-development.md))
-  on any static web server and open it. Use Chrome or Edge for hardware MIDI.
+- **In the browser:** open https://birgerj.github.io/drift-sequencer/, or host
+  the build zip yourself (see [Development](docs/11-development.md)). Use
+  Chrome or Edge for hardware MIDI.
 - **As an app:** choose *Install app* in Drift's left bar, or the install
   icon in Chrome's address bar.
 - **As one file:** double-click `index.html` from the build zip.
