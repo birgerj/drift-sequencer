@@ -10,46 +10,52 @@ clicking the key or a chord.
 
 ## Key
 
-- **Root**: C to B.
+- **Key**: C to B.
 - **Mode**: Major (Ionian), Dorian, Phrygian, Lydian, Mixolydian, Minor
   (Aeolian), Locrian, Harmonic minor, Melodic minor, Major pentatonic and
   Minor pentatonic. Pentatonic scales build chords from five notes, so some
   chords sound unusual.
 
-## Progression
+## Chords
 
-Each chord in the progression has:
+The chords of the progression are shown as a row of tiles; a longer chord is
+a wider tile, and the one that is playing has a line under it. Tap a tile to
+edit that chord below the row:
 
 - **Degree**: which chord of the key, as a roman numeral (i, ii, III…).
-- **Chord**: *Triad*, *7th* or *9th*.
+- **Type**: *Triad*, *7th* or *9th*.
 - **Bars**: how long it lasts (1–16).
-
-**+ Chord** adds a chord; the trash button removes one.
+- The trash button removes the chord. **+ Chord** adds one at the end.
 
 Melodic tracks keep their shape and move with the chords: when the
 progression moves from i to IV, a motif moves up with it.
 
-## Generate
+Below that, let Drift write the chords:
 
 - **Style**: Pop, House, Techno, Ambient, Cinematic or Jazzy.
-- **Chords**: how many chords, or *Auto*.
+- **Number of chords**: 2, 4, 8 or *Auto*.
 - **New progression** writes a fresh progression in that style.
 - **Vary one chord** swaps a single chord.
-- **Evolve while playing** changes the progression by itself at the end
-  of a loop. Choose **How** (vary one chord; vary and come home, which returns to your
-  progression every fourth change; or a new progression) and
-  **Every (loops)**: 1, 2, 4 or 8.
 
-## Song arc
+## More settings
+
+Closed rows that show what is set. Click one to open it.
+
+### Evolve while playing
+
+Changes the progression by itself at the end of a loop. Choose **How** (vary
+one chord; vary and come home, which returns to your progression every
+fourth change; or a new progression) and **Every (loops)**: 1, 2, 4 or 8.
+
+### Song arc
 
 Lets the whole song build up and come down. See
 [Playing together](05-playing-together.md#song-arc).
 
-## Presets
+### Common progressions
 
-Common progressions in one tap: i – VI – III – VII, I – V – vi – IV,
-i – iv – v – i, ii – V – I, i – VII – VI – VII and I – IV. A preset
-replaces the whole progression with triads of two bars each (*ii – V – I*
-holds the I for two chords).
+In one tap: i – VI – III – VII, I – V – vi – IV, i – iv – v – i, ii – V – I,
+i – VII – VI – VII and I – IV. This replaces the whole progression with
+triads of two bars each (*ii – V – I* holds the I for two chords).
 
 Next: [Playing together →](05-playing-together.md)

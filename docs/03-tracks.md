@@ -62,13 +62,14 @@ Buttons on the right of the tabs:
 
 ## Length, speed and octave
 
-On the *Pattern* tab:
+At the top of the *Pattern* tab. On phones they are in a closed row that
+shows what is set.
 
 - **Length (steps)**: 8, 16, 32, 64 or 128 sixteenth notes (`←` `→`). A
   longer pattern repeats the current one; a shorter one cuts it.
 - **Speed**: ×2, ×1, ½ or ¼ (`Shift+←` `Shift+→`). Slow speeds suit
-  chords and drones; ×2 makes fast runs and arps. The hint shows how long
-  one pass takes.
+  chords and drones; ×2 makes fast runs and arps. The title of the card
+  shows how long one pass takes.
 - **Octave**: −3 to +3 (`[` `]`). Tap the number to reset it to 0. Not
   for drums.
 
@@ -107,11 +108,11 @@ the pattern.
   conditions*: 1:2 plays on the 1st of every 2 passes, 3:4 on the 3rd of
   every 4, and so on.
 - **Tap edits: Ratchet** repeats a hit 2, 3 or 4 times within its step.
-- **Presets** give one-tap grooves for the TR-8S, by genre: House (Classic
+- **Ready-made grooves**, a closed row above the grid, gives one-tap grooves for the TR-8S, by genre: House (Classic
   house, Deep house, Disco, Afro house), Techno (Driving techno, Minimal,
   Hard techno rumble, Tribal toms), Acid (Acid 909), Electro & breaks
   (Electro, Funky break, UK garage 2-step, Drum & bass), Hip hop (Boom
-  bap, Trap (half time), Dembow) and Ambient (Sparse pulse). A preset
+  bap, Trap (half time), Dembow) and Ambient (Sparse pulse). A groove
   replaces the pattern and the drum voices, and freezes the track. It
   suggests a tempo but doesn't change it.
 
@@ -122,7 +123,7 @@ the pattern.
 - Rows are scale degrees counted from the current chord. Highlighted rows
   are chord tones. Because notes are relative, your melody follows the
   progression.
-- Tap an empty cell to add a note of the **New note length** (1/16, 1/8,
+- Tap an empty cell to add a note of the length under **New note** (1/16, 1/8,
   1/4 or 1/2). Tap a note to remove it, or tap its tail to shorten it.
 - **Condition** and **Ratchet** work as for drums, on the start of a note.
 

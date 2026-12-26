@@ -7,7 +7,6 @@ import {
   setAcidNote,
   toggleAcidFlag,
   type AcidFlag,
-  clearPattern,
   cycleCondition,
   cycleDrumCell,
   cycleRatchet,
@@ -45,11 +44,12 @@ export function PatternEditor({ track }: { track: TrackState }) {
   const pattern = s.editablePattern(track.id) ?? rt.pattern;
 
   const [mode, setMode] = useState<EditMode>('notes');
+  const [noteLength, setNoteLength] = useState(1);
 
   return (
     <div class="pattern-editor" style={{ '--accent': track.color }}>
-      <div class="editor-tools">
-        {track.generator.type !== 'acid' && (
+      {track.generator.type !== 'acid' && (
+        <div class="editor-tools">
           <Segmented
             label="Tap edits"
             value={mode}
@@ -60,18 +60,27 @@ export function PatternEditor({ track }: { track: TrackState }) {
             ]}
             onChange={setMode}
           />
-        )}
-        <div class="spacer" />
-        <button type="button" onClick={() => s.editPattern(track.id, clearPattern)}>
-          <Icon name="trash" /> Clear
-        </button>
-      </div>
+          {track.generator.type === 'motif' && mode === 'notes' && (
+            <Segmented
+              label="New note"
+              value={noteLength}
+              options={[
+                { value: 1, label: '1/16' },
+                { value: 2, label: '1/8' },
+                { value: 4, label: '1/4' },
+                { value: 8, label: '1/2' },
+              ]}
+              onChange={setNoteLength}
+            />
+          )}
+        </div>
+      )}
       {track.generator.type === 'acid' ? (
         <AcidGrid track={track} pattern={pattern} playStep={playStep} />
       ) : track.generator.type === 'drums' ? (
         <DrumGrid track={track} pattern={pattern} playStep={playStep} mode={mode} />
       ) : (
-        <MotifGrid track={track} pattern={pattern} playStep={playStep} mode={mode} />
+        <MotifGrid track={track} pattern={pattern} playStep={playStep} mode={mode} noteLength={noteLength} />
       )}
       {mode !== 'notes' && <p class="hint">
         {mode === 'condition' &&
@@ -206,10 +215,9 @@ function DrumGrid({ track, pattern, playStep, mode }: { track: TrackState; patte
   );
 }
 
-function MotifGrid({ track, pattern, playStep, mode }: { track: TrackState; pattern: Pattern; playStep: number; mode: EditMode }) {
+function MotifGrid({ track, pattern, playStep, mode, noteLength }: { track: TrackState; pattern: Pattern; playStep: number; mode: EditMode; noteLength: number }) {
   const s = useStore();
   const params = track.generator.params as MotifParams;
-  const [noteLength, setNoteLength] = useState(1);
   const len = pattern.lengthSteps;
   const bar = useLive((l) => (s.sequencer.playing ? l.bar : 0));
   const moment = s.sequencer.harmonyAt(bar);
@@ -249,17 +257,6 @@ function MotifGrid({ track, pattern, playStep, mode }: { track: TrackState; patt
 
   return (
     <>
-      <Segmented
-        label="New note length"
-        value={noteLength}
-        options={[
-          { value: 1, label: '1/16' },
-          { value: 2, label: '1/8' },
-          { value: 4, label: '1/4' },
-          { value: 8, label: '1/2' },
-        ]}
-        onChange={setNoteLength}
-      />
       <div class="grid-scroll">
         <div class="step-grid motif" style={{ gridTemplateColumns: `52px repeat(${len}, minmax(34px, 1fr))` }}>
           <StepHeader length={len} playStep={playStep} />

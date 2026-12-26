@@ -63,8 +63,8 @@ pattern; the listening happens as it plays.
 ## Song arc
 
 The song arc is one slow curve that all tracks share: the music builds up
-to a peak and comes down again, over **32, 64 or 128 bars**. The card is on
-the *Harmony* screen; **Depth** sets how strongly you hear it. Templates
+to a peak and comes down again, over **32, 64 or 128 bars**. It is under
+*More settings* on the *Harmony* screen; **Depth** sets how strongly you hear it. Templates
 have it on at 40%.
 
 - When it is quiet, tracks play softer and leave out weak notes. Notes on

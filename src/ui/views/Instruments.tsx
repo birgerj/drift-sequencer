@@ -67,7 +67,7 @@ export function Instruments() {
     <div class="page">
       <div class="page-head">
         <button type="button" class="ghost" onClick={() => s.go({ name: 'performance' })}>
-          <Icon name="back" /> Performance
+          <Icon name="back" /> Overview
         </button>
         <h1>Devices</h1>
       </div>

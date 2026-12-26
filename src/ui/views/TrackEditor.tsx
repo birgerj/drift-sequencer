@@ -4,13 +4,14 @@ import { ANSWER_TRANSFORMS, type PhraseRole, type PhraseSettings } from '../../c
 import { newId, type CcModulation, type LfoShape, type TrackState } from '../../state/project';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useNarrow } from '../useNarrow';
+import { clearPattern } from '../../core/pattern/edit';
 import { Chord } from '../../core/theory/chord';
 import { DRUM_PRESETS, PRESET_GENRES } from '../../core/generators/drumPresets';
 import { BUILT_IN_ICONS, Card, Icon, Segmented, Select, Slider, Stepper, Toggle, TYPE_ICONS } from '../components/controls';
 import { KnobPanel } from '../components/KnobPanel';
 import { LfoPreview } from '../components/LfoPreview';
-import { OctaveControl } from '../components/OctaveControl';
-import { TrackTiming } from '../components/TrackTiming';
+import { More } from '../components/More';
+import { passLabel, timingSummary, TrackTiming } from '../components/TrackTiming';
 import { PatternEditor } from '../components/PatternEditor';
 import { PatternView } from '../components/PatternView';
 import { typeLabel } from '../paramSchema';
@@ -22,6 +23,7 @@ export function TrackEditor({ trackId }: { trackId: string }) {
   const s = useStore();
   const track = s.project.tracks.find((t) => t.id === trackId);
   const top = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow();
   // Another tab starts at its top, not where the last one was scrolled to.
   useEffect(() => top.current?.closest('.detail')?.scrollTo(0, 0), [s.trackTab]);
   if (!track) {
@@ -39,6 +41,7 @@ export function TrackEditor({ trackId }: { trackId: string }) {
   const editable = track.generator.type === 'drums' || track.generator.type === 'motif' || track.generator.type === 'acid';
   const harmony = s.sequencer.currentHarmony;
   const tab = s.trackTab;
+  const length = rt?.pattern.lengthSteps ?? track.generator.params.lengthSteps;
 
   return (
     <div class="track-detail" ref={top} style={{ '--accent': track.color }}>
@@ -81,25 +84,34 @@ export function TrackEditor({ trackId }: { trackId: string }) {
         {tab === 'pattern' && (
         <div class="detail-section span-all">
           <Card
-            title={`Pattern · ${rt ? rt.pattern.lengthSteps / s.project.stepsPerBar : 0} bar(s)`}
+            title={`Pattern · ${passLabel(length, s.project.stepsPerBar, track.rate)}`}
             actions={
-              track.userPattern ? (
-                <button type="button" onClick={() => s.regenerate(track.id)}>
-                  <Icon name="dice" /> Back to generated
-                </button>
-              ) : undefined
+              <>
+                {track.userPattern && (
+                  <button type="button" onClick={() => s.regenerate(track.id)}>
+                    <Icon name="dice" /> Back to generated
+                  </button>
+                )}
+                {editable && (
+                  <button type="button" onClick={() => s.editPattern(track.id, clearPattern)}>
+                    <Icon name="trash" /> Clear
+                  </button>
+                )}
+              </>
             }
           >
-            <div class="timing-row">
-              <TrackTiming track={track} />
-              {track.generator.type !== 'drums' && (
-                <div class="field">
-                  <span class="field-label">Octave</span>
-                  <OctaveControl track={track} compact />
-                </div>
-              )}
-            </div>
-            {track.generator.type === 'drums' && <DrumPresets track={track} />}
+            {narrow ? (
+              <More id="timing" title={track.generator.type === 'drums' ? 'Length and speed' : 'Length, speed, octave'} summary={timingSummary(track, length)}>
+                <TrackTiming track={track} lengthSteps={length} />
+              </More>
+            ) : (
+              <TrackTiming track={track} lengthSteps={length} />
+            )}
+            {track.generator.type === 'drums' && (
+              <More id="grooves" title="Ready-made grooves" summary={PRESET_GENRES.join(', ')}>
+                <DrumPresets track={track} />
+              </More>
+            )}
             {editable ? (
               <PatternEditor track={track} />
             ) : (
@@ -231,8 +243,7 @@ function DrumPresets({ track }: { track: TrackState }) {
   return (
     <div class="presets">
       <div class="presets-head">
-        <span class="eyebrow">Presets</span>
-        <div class="segmented" role="radiogroup" aria-label="Preset genre">
+        <div class="segmented" role="radiogroup" aria-label="Genre">
           {PRESET_GENRES.map((g) => (
             <button type="button" role="radio" aria-checked={g === genre} onClick={() => setGenre(g)}>
               {g}

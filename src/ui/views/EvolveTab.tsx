@@ -9,6 +9,7 @@ import { tr8sKey, TR8S_GROUP_COLORS, TR8S_VOICE_ORDER } from '../../core/generat
 import type { TrackState } from '../../state/project';
 import { Card, Icon, Segmented, Select, Toggle, TYPE_ICONS, drumIcon } from '../components/controls';
 import { BarField, DegreeLadder, EuclidLane, EuclidRing, GateControl, GenKnob, PulseDots, StepButtons, VelocityBar } from '../components/GenControls';
+import { More, openRow } from '../components/More';
 import { PatternView } from '../components/PatternView';
 import { controlGroup, controlWidget, mainControls, moreControls, PARAM_SCHEMA, TRACK_TYPES, type Control } from '../paramSchema';
 import { useStore } from '../store';
@@ -116,32 +117,6 @@ export function EvolveTab({ track, instrument, together }: { track: TrackState; 
   );
 }
 
-const openRows = new Set<string>();
-
-/** A closed row that says what is set; tap to open. Stays open while switching tracks. */
-function More({ id, title, summary, children }: { id: string; title: string; summary: string; children: ComponentChildren }) {
-  const [open, setOpen] = useState(openRows.has(id));
-  return (
-    <section class={`more-row row-${id} ${open ? 'open' : ''}`}>
-      <button
-        type="button"
-        class="more-head"
-        aria-expanded={open}
-        onClick={() => {
-          if (open) openRows.delete(id);
-          else openRows.add(id);
-          setOpen(!open);
-        }}
-      >
-        <b>{title}</b>
-        <span class="more-summary">{open ? '' : summary}</span>
-        <Icon name="forward" size={16} />
-      </button>
-      {open && <div class="more-body">{children}</div>}
-    </section>
-  );
-}
-
 /** Everything about how the track develops over time, in one card. */
 function ChangeCard({ track }: { track: TrackState }) {
   const s = useStore();
@@ -161,7 +136,14 @@ function ChangeCard({ track }: { track: TrackState }) {
   const arcLink = (
     <p class="hint">
       {arcActive(arc) ? `The song arc also shapes this track: ${arc.bars} bars up and down. ` : 'The song arc is off. '}
-      <button type="button" class="link" onClick={() => s.go({ name: 'harmony' })}>
+      <button
+        type="button"
+        class="link"
+        onClick={() => {
+          openRow('arc');
+          s.go({ name: 'harmony' });
+        }}
+      >
         Song arc
       </button>
     </p>
