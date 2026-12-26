@@ -1,4 +1,5 @@
 import type { PhraseSettings } from '../core/engine/phrasing';
+import type { SongArc } from '../core/engine/arc';
 import type { InterplaySettings } from '../core/engine/interplay';
 import type { DeviceRole } from './rack';
 import type { GeneratorConfig } from '../core/generators/registry';
@@ -115,8 +116,12 @@ export type KickMode = 'off' | 'avoid' | 'duck';
 export interface MemorySettings {
   /** Return after this many mutations; 0 = never. */
   every: number;
-  /** theme: back to the first pattern · recall: a random earlier variation. */
-  mode: 'theme' | 'recall';
+  /**
+   * theme: back to the first pattern · recall: a random earlier variation ·
+   * develop: every variation is made from the theme, each a little further
+   * from it, and the theme itself moves on slowly.
+   */
+  mode: 'theme' | 'recall' | 'develop';
 }
 
 export interface PanelState {
@@ -143,9 +148,14 @@ export interface ProjectState {
     style: ProgressionStyle;
     /** Change after this many passes through the progression. */
     everyLoops: number;
-    /** 'vary' swaps one chord; 'new' writes a whole new progression. */
-    mode: 'vary' | 'new';
+    /**
+     * 'vary' swaps one chord; 'home' does too, but every 4th time the
+     * original progression returns; 'new' writes a whole new progression.
+     */
+    mode: 'vary' | 'home' | 'new';
   };
+  /** One slow build-up and release that all tracks share. */
+  arc?: SongArc;
   clock: {
     /** Port names that receive MIDI clock + start/stop (e.g. the TR-8S). */
     sendTo: string[];

@@ -6,6 +6,8 @@ import { NOTE_NAMES } from '../../core/theory/note';
 import { MODES, Scale, type ModeName } from '../../core/theory/scale';
 import { useState } from 'preact/hooks';
 import { PROGRESSION_STYLES, type ProgressionStyle } from '../../core/theory/progressionGenerator';
+import { ARC_BARS, DEFAULT_ARC } from '../../core/engine/arc';
+import { GenKnob } from '../components/GenControls';
 import { Card, Icon, Segmented, Select, Stepper, Toggle } from '../components/controls';
 import { useStore } from '../store';
 
@@ -73,6 +75,7 @@ function ProgressionGenerator() {
             value={evolve.mode}
             options={[
               { value: 'vary', label: 'Vary one chord' },
+              { value: 'home', label: 'Vary and come home' },
               { value: 'new', label: 'New progression' },
             ]}
             onChange={(mode) => setEvolve({ mode })}
@@ -83,6 +86,35 @@ function ProgressionGenerator() {
             options={[1, 2, 4, 8].map((n) => ({ value: n, label: String(n) }))}
             onChange={(everyLoops) => setEvolve({ everyLoops })}
           />
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** One slow build-up and release for the whole song. */
+function SongArcCard() {
+  const s = useStore();
+  const arc = s.project.arc ?? DEFAULT_ARC;
+  const set = (patch: Partial<typeof arc>) => s.change((p) => ({ ...p, arc: { ...arc, ...patch } }));
+  return (
+    <Card title="Song arc">
+      <Toggle
+        label="Build up and release"
+        description="All tracks slowly grow to a peak and come down again"
+        checked={arc.enabled}
+        onChange={(enabled) => set({ enabled })}
+      />
+      {arc.enabled && (
+        <>
+          <Segmented label="Length (bars)" value={arc.bars} options={ARC_BARS.map((n) => ({ value: n as number, label: String(n) }))} onChange={(bars) => set({ bars })} />
+          <div class="gen-knobs">
+            <GenKnob label="Depth" value={arc.depth} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(depth) => set({ depth })} />
+          </div>
+          <p class="hint">
+            When it is quiet, tracks play softer and leave out weak notes, and one melody rests. Towards the peak melodies climb and
+            change more. Tracks change in turn.
+          </p>
         </>
       )}
     </Card>
@@ -128,6 +160,7 @@ export function HarmonyEditor() {
             {pentatonic && <p class="hint">Pentatonic scales build chords from five notes, so some chords are unusual.</p>}
           </Card>
           <ProgressionGenerator />
+          <SongArcCard />
           <Card title="Presets">
             <div class="chips">
               {PRESETS.map((preset) => (
@@ -195,7 +228,7 @@ export function HarmonyEditor() {
                 );
               })}
             </div>
-            <p class="hint">All tracks follow this progression; melodies keep their shape and move with the chords.</p>
+            <p class="hint">All tracks follow this progression. Melodies move with the chords, or lead across them with the Long line style.</p>
           </Card>
         </div>
       </div>

@@ -3,7 +3,7 @@ import type { TrackState } from '../../state/project';
 import { useStore } from '../store';
 import { Segmented } from './controls';
 
-export const LENGTH_OPTIONS = [8, 16, 32, 64].map((n) => ({ value: n, label: String(n) }));
+export const LENGTH_OPTIONS = [8, 16, 32, 64, 128].map((n) => ({ value: n, label: String(n) }));
 
 export const RATE_LABELS: Record<number, string> = { 2: '×2', 1: '×1', 0.5: '½', 0.25: '¼' };
 

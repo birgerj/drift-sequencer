@@ -51,10 +51,14 @@ export class ArpGenerator implements PatternGenerator<ArpParams> {
   }
 
   mutate(pattern: Pattern, params: ArpParams, ctx: GeneratorContext): Pattern {
+    // Stay on the ladder (or as high as the pattern was written): past it, notes fold back as random octave jumps.
+    const height = (p: { index: number; octave: number }) => p.octave * 3 + p.index;
+    const top = Math.max(params.octaves * 3 - 1, ...pattern.events.map((e) => (e.pitch.kind === 'chordTone' ? height(e.pitch) : 0)));
     const events = pattern.events.map((e) => {
       if (!ctx.rng.chance(params.mutation) || e.pitch.kind !== 'chordTone') return e;
       const delta = ctx.rng.pick([-1, 1]);
-      return { ...e, pitch: { ...e.pitch, index: Math.max(0, e.pitch.index + delta) } };
+      const index = Math.max(0, e.pitch.index + delta);
+      return { ...e, pitch: { ...e.pitch, index: height({ ...e.pitch, index }) > top ? Math.max(0, e.pitch.index - 1) : index } };
     });
     return { lengthSteps: pattern.lengthSteps, events };
   }

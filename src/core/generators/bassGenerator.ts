@@ -17,6 +17,10 @@ export interface BassParams extends CommonParams {
   octaveJumpChance: number;
   /** Prefer off-beat 8ths (house) over on-beat (techno). */
   offbeat: boolean;
+  /** One rhythm for every bar, which mutations keep. Off in projects from before it existed. */
+  groove?: boolean;
+  /** 0..1 chance the last note before a chord change steps towards the next root (applied while playing). */
+  approach?: number;
 }
 
 export class BassGenerator implements PatternGenerator<BassParams> {
@@ -29,6 +33,8 @@ export class BassGenerator implements PatternGenerator<BassParams> {
       fifthChance: 0.25,
       octaveJumpChance: 0.2,
       offbeat: false,
+      groove: true,
+      approach: 0.4,
       mutation: 0.15,
       velocity: 100,
       velocityVariation: 0.2,
@@ -41,10 +47,46 @@ export class BassGenerator implements PatternGenerator<BassParams> {
       const ev = this.eventFor(step, params, ctx);
       if (ev) events.push(ev);
     }
+    if (params.groove && params.lengthSteps > ctx.stepsPerBar) return this.repeatBar(events, params, ctx);
     return { lengthSteps: params.lengthSteps, events: trimOverlaps(events, params.lengthSteps) };
   }
 
+  /** The first bar in every bar; the second half of the last bar is free, as a turnaround. */
+  private repeatBar(events: PatternEvent[], params: BassParams, ctx: GeneratorContext): Pattern {
+    const len = params.lengthSteps;
+    const bar = ctx.stepsPerBar;
+    const turn = len - Math.floor(bar / 2);
+    const riff = events.filter((e) => e.step < bar);
+    const out = events.filter((e) => e.step >= turn);
+    for (let start = 0; start < len; start += bar) {
+      for (const e of riff) if (e.step + start < turn) out.push({ ...e, step: e.step + start });
+    }
+    return { lengthSteps: len, events: trimOverlaps(out, len) };
+  }
+
+  /** New pitches on the same rhythm, in every bar that has the note; now and then a note comes or goes. */
+  private mutateGroove(pattern: Pattern, params: BassParams, ctx: GeneratorContext): Pattern {
+    const { rng, stepsPerBar } = ctx;
+    let events = pattern.events;
+    for (let local = 0; local < Math.min(stepsPerBar, pattern.lengthSteps); local++) {
+      if (!rng.chance(params.mutation)) continue;
+      const here = events.filter((e) => e.step % stepsPerBar === local);
+      if (rng.chance(0.2) && local !== 0) {
+        const fresh = this.eventFor(local, params, ctx);
+        events = events.filter((e) => !here.includes(e));
+        if (fresh) for (let s = local; s < pattern.lengthSteps; s += stepsPerBar) events = [...events, { ...fresh, step: s }];
+        continue;
+      }
+      if (here.length === 0) continue;
+      const was = JSON.stringify(rng.pick(here).pitch);
+      const pitch = this.pitch(local === 0, params, rng);
+      events = events.map((e) => (here.includes(e) && JSON.stringify(e.pitch) === was ? { ...e, pitch } : e));
+    }
+    return { lengthSteps: pattern.lengthSteps, events: trimOverlaps(events, pattern.lengthSteps) };
+  }
+
   mutate(pattern: Pattern, params: BassParams, ctx: GeneratorContext): Pattern {
+    if (params.groove) return this.mutateGroove(pattern, params, ctx);
     const byStep = new Map(pattern.events.map((e) => [e.step, e]));
     for (let step = 0; step < pattern.lengthSteps; step++) {
       if (!ctx.rng.chance(params.mutation)) continue;

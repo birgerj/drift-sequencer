@@ -20,8 +20,11 @@ export type PitchSpec =
   | { kind: 'keyDegree'; degree: number; nearest?: boolean; fit?: 'tone' | 'root' }
   /** A tone of the current chord: 0 = root, 1 = third, 2 = fifth, … */
   | { kind: 'chordTone'; index: number; octave: number }
-  /** The whole current chord, voice-led from the previous voicing. */
-  | { kind: 'chord' }
+  /**
+   * The whole current chord, voice-led from the previous voicing. `shift`
+   * turns it over: 1 puts the lowest note on top, -1 the highest at the bottom.
+   */
+  | { kind: 'chord'; shift?: number }
   /** A fixed MIDI note, e.g. a drum voice on the TR-8S. */
   | { kind: 'fixed'; note: MidiNote };
 

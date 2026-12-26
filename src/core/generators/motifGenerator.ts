@@ -1,6 +1,7 @@
 import type { Pattern, PatternEvent } from '../pattern/pattern';
 import type { Rng } from '../random/rng';
-import { generatePhraseMelody, mutatePhraseMelody } from './phraseMelody';
+import { developMelody } from './develop';
+import { chordFrame, generatePhraseMelody, mutatePhraseMelody, type MelodyFrame } from './phraseMelody';
 import {
   humanizeVelocity,
   isStrongStep,
@@ -11,9 +12,18 @@ import {
 
 /**
  * phrase: song-like phrases (repetition, cadences, voice-leading rules).
+ * line: long phrases in the key, written across the chord changes.
  * walk: the original constrained random walk.
  */
-export type MotifStyle = 'phrase' | 'walk';
+export type MotifStyle = 'phrase' | 'line' | 'walk';
+
+/** A pattern keeps the frame it was written in, whatever the style is set to now. */
+function frameFor(ctx: GeneratorContext, key: boolean): MelodyFrame {
+  const size = ctx.scaleSize ?? 7;
+  return key ? { size, key: true, chordAt: ctx.chordAt ?? (() => 0) } : chordFrame(size);
+}
+
+const inKey = (pattern: Pattern) => pattern.events.some((e) => e.pitch.kind === 'keyDegree');
 
 export interface MotifParams extends CommonParams {
   /** Melody algorithm; projects saved before this existed use 'phrase'. */
@@ -53,7 +63,7 @@ export class MotifGenerator implements PatternGenerator<MotifParams> {
 
   generate(params: MotifParams, ctx: GeneratorContext): Pattern {
     const { rng, stepsPerBar } = ctx;
-    if ((params.style ?? 'phrase') === 'phrase') return generatePhraseMelody(params, rng, stepsPerBar);
+    if (params.style !== 'walk') return generatePhraseMelody(params, rng, stepsPerBar, frameFor(ctx, params.style === 'line'));
     const events: PatternEvent[] = [];
     let degree = 0;
     for (let step = 0; step < params.lengthSteps; step++) {
@@ -73,7 +83,9 @@ export class MotifGenerator implements PatternGenerator<MotifParams> {
 
   mutate(pattern: Pattern, params: MotifParams, ctx: GeneratorContext): Pattern {
     const { rng, stepsPerBar } = ctx;
-    if ((params.style ?? 'phrase') === 'phrase') return mutatePhraseMelody(pattern, params, rng, stepsPerBar);
+    if (params.style !== 'walk') {
+      return mutatePhraseMelody(pattern, params, rng, stepsPerBar, { frame: frameFor(ctx, inKey(pattern)), theme: ctx.theme, lift: ctx.lift });
+    }
     const events = pattern.events.map((e) => ({ ...e }));
     for (const e of events) {
       if (!rng.chance(params.mutation) || e.pitch.kind !== 'degree') continue;
@@ -100,6 +112,13 @@ export class MotifGenerator implements PatternGenerator<MotifParams> {
       return { lengthSteps: pattern.lengthSteps, events: trimOverlaps(kept, pattern.lengthSteps) };
     }
     return { lengthSteps: pattern.lengthSteps, events };
+  }
+
+  /** A variation made from the theme; the Mutation setting scales how far it goes. */
+  develop(theme: Pattern, params: MotifParams, ctx: GeneratorContext, amount: number): Pattern {
+    if (params.mutation <= 0) return theme;
+    const reach = Math.min(1, 0.35 + params.mutation * 2.5);
+    return developMelody(theme, params, ctx.rng, ctx.stepsPerBar, { frame: frameFor(ctx, inKey(theme)), amount: amount * reach, lift: ctx.lift });
   }
 
   private nextDegree(current: number, strong: boolean, params: MotifParams, rng: Rng): number {

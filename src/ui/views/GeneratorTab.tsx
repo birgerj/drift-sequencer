@@ -247,6 +247,7 @@ function FeelCard({ track }: { track: TrackState }) {
           value={memory.mode}
           options={[
             { value: 'theme', label: 'The theme' },
+            { value: 'develop', label: 'Develop the theme' },
             { value: 'recall', label: 'An earlier variation' },
           ]}
           onChange={(mode) => s.updateTrack(track.id, { memory: { ...memory, mode } })}
@@ -256,7 +257,9 @@ function FeelCard({ track }: { track: TrackState }) {
         {bassLike && track.kickMode === 'avoid' ? 'Bass notes that land on a kick move to the next step, if it is free. ' : ''}
         {bassLike && track.kickMode === 'duck' ? 'Bass notes on a kick play softer, like sidechain. ' : ''}
         {memory.every > 0
-          ? `After ${memory.every} changes the track comes back to ${memory.mode === 'theme' ? 'its theme (the pattern it started with)' : 'one of its earlier variations'}, then evolves again.`
+          ? memory.mode === 'develop'
+            ? `${memory.every} variations are made from the theme, each a little further away; then the theme returns. Slowly, the theme itself moves on too.`
+            : `After ${memory.every} changes the track comes back to ${memory.mode === 'theme' ? 'its theme (the pattern it started with)' : 'one of its earlier variations'}, then evolves again.`
           : 'Timing and velocity drift make a track sound played rather than programmed.'}
       </p>
     </Module>

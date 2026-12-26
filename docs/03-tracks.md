@@ -10,17 +10,35 @@ performance screen, or press its number (`1`–`9`).
 
 | Type | What it plays | Main settings |
 | --- | --- | --- |
-| **Motif** | A short theme that slowly mutates. | Density, Mutation, Melody style (*Phrases* or *Random walk*), Range, Max leap, Chord-tone pull, Rhythm lock, Velocity |
+| **Motif** | A short theme that slowly mutates. | Density, Mutation, Melody style (*Phrases*, *Long line* or *Random walk*), Range, Max leap, Chord-tone pull, Rhythm lock, Velocity |
 | **Arpeggio** | Breaks up the current chord. | Direction (Up, Down, Up-down, Random), Octaves, Rests, Rate (1/16, 1/8, 1/4), Gate |
-| **Bass** | Root, fifth and octave. | Density, Octave jumps, Fifths, Offbeat (house-style offbeat eighths) |
+| **Bass** | Root, fifth and octave. | Density, Octave jumps, Fifths, Lead-ins, Groove, Offbeat (house-style offbeat eighths) |
 | **Acid** | 303 lines with accent, slide and octaves. | Accents, Slides, Density, Octave up/down, Note variety, Gate |
-| **Chords** | Voice-led chords of the progression. | Style (*Sustain* or *Pulse*), Pulses per bar, Gate |
+| **Chords** | Voice-led chords of the progression. | Style (*Sustain* or *Pulse*), Pulses per bar, Gate, Voicing changes |
 | **Drone** | Long notes on the root. | Follows (*Key root* or *Chord root*) |
 | **Drums** | Euclidean voices with step chance. | Mutation, Ratchets, Conditions, plus a card per drum voice |
 
 Most types also have **Velocity variation**. Melodic tracks never store fixed notes. They store notes *relative to the
 harmony*, so a melody keeps its shape while following the chords. See
 [Harmony](04-harmony.md).
+
+**Melody styles** (Motif):
+
+- **Phrases**: short phrases that repeat, vary and close. The melody moves
+  up and down with the chords.
+- **Long line**: one line in the key, written across the chord changes,
+  so it moves by step where the chord changes. Best with a length of 64 or
+  128 steps (set the length first, then press `N` for a line written over
+  all of it); notes on the beat adapt when the progression evolves. Editing
+  it by hand turns it into a melody that moves with the chords.
+- **Random walk**: free and unpredictable.
+
+**Bass**: *Groove* keeps one rhythm in every bar, with a free turnaround at
+the end; changes then mostly touch the pitches. *Lead-ins* sets how often the
+last note before a chord change steps towards the next root.
+
+**Chords**: *Voicing changes* sets how often a change also turns a chord
+over (another note on top), also for *Sustain*.
 
 ## The track editor
 
@@ -48,7 +66,7 @@ Buttons on the right of the tabs:
 
 On the *Pattern* tab:
 
-- **Length (steps)**: 8, 16, 32 or 64 sixteenth notes (`←` `→`). A
+- **Length (steps)**: 8, 16, 32, 64 or 128 sixteenth notes (`←` `→`). A
   longer pattern repeats the current one; a shorter one cuts it.
 - **Speed**: ×2, ×1, ½ or ¼ (`Shift+←` `Shift+→`). Slow speeds suit
   chords and drones; ×2 makes fast runs and arps. The hint shows how long
@@ -62,7 +80,10 @@ Every track mutates every few bars: part of the pattern changes, the rest
 stays, so the music evolves without losing its identity.
 
 - **Mutate every (bars)**, on the *Generator* tab, sets how often: 1, 2,
-  4, 8 or 16 bars.
+  4, 8 or 16 bars. A change waits until the pattern starts again, so a long
+  or slow pattern is never cut off halfway.
+- **Melody memory**, in the *Feel* module, sets what the track comes back
+  to. See [Playing together](05-playing-together.md#melody-memory).
 - **Freeze** stops a track from changing. Frozen tracks keep their
   pattern until you unfreeze them.
 - **Variations** (on the *Pattern* tab) shows the last ten patterns,

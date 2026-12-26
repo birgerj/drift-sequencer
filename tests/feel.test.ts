@@ -41,6 +41,7 @@ function project(bass: Partial<TrackState>, kicks: number[] = []): ProjectState 
   const d = p.tracks.find((t) => t.generator.type === 'drums')!;
   return {
     ...p,
+    arc: undefined, // it shapes velocity
     bpm: 120,
     tracks: [
       { ...b, output: { portName: 'B', channel: 2 }, modulations: [], frozen: true, kickMode: 'off', userPattern: steps([0, 4, 8, 12], 40), ...bass },
@@ -82,12 +83,14 @@ describe('bass and kick', () => {
 describe('melody memory', () => {
   it('returns to the theme after the set number of changes', () => {
     const p = createProject('techno');
-    const lead = { ...p.tracks[0]!, frozen: false, mutationIntervalBars: 1, memory: { every: 2, mode: 'theme' as const } };
+    const lead = { ...p.tracks.find((t) => t.generator.type === 'motif')!, seed: 1, frozen: false, mutationIntervalBars: 1, memory: { every: 2, mode: 'theme' as const } };
     const rt = new TrackRuntime(lead, 16);
     const theme = rt.theme;
-    rt.maybeMutate(1);
+    // The lead is two bars long, so it changes every second bar.
     rt.maybeMutate(2);
-    expect(rt.maybeMutate(3)).toBe(true);
+    rt.maybeMutate(4);
+    expect(rt.maybeMutate(5)).toBe(false);
+    expect(rt.maybeMutate(6)).toBe(true);
     expect(rt.lastChange).toBe('theme');
     expect(rt.pattern).toBe(theme);
   });
